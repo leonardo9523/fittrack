@@ -1,127 +1,225 @@
-// ***********************************************
-// This example commands.js shows you how to
-// create various custom commands and overwrite
-// existing commands.
-//
-// For more comprehensive examples of custom
-// commands please read more here:
-// https://on.cypress.io/custom-commands
-// ***********************************************
-//
-//
-// -- This is a parent command --
-// Cypress.Commands.add('login', (email, password) => { ... })
-//
-//
-// -- This is a child command --
-// Cypress.Commands.add('drag', { prevSubject: 'element'}, (subject, options) => { ... })
-//
-//
-// -- This is a dual command --
-// Cypress.Commands.add('dismiss', { prevSubject: 'optional'}, (subject, options) => { ... })
-//
-//
-// -- This will overwrite an existing command --
-// Cypress.Commands.overwrite('visit', (originalFn, url, options) => { ... })
+import { selectors } from './dados'
 
-//Comando para cadastro de usuário com sucesso
-Cypress.Commands.add('successSignUp', (project) => {
-    cy.contains('a', 'Cadastre-se')
-      .click()
-    cy.get('#txtEmailSignup')
-      .should('be.visible')
-      .type(project.email)
-    cy.get('#txtPasswordSignup')
-      .should('be.visible')
-      .type(project.senha)
-    cy.get('#txtPasswordSignupConfirmation')
-      .should('be.visible')
-      .type(project.senha)
-    cy.contains('button', 'Cadastre-se')
-      .click()
-    cy.url({ timeout: 10000 }).should('include', 'registrar_novo_treino.html');
-    cy.get('#lblUserEmail', { timeout: 10000 })
-      .should('be.visible')
-      .and('have.text', project.email);
-})
+const AUTH_URL = 'http://127.0.0.1:9099'
+const FIRESTORE_URL = 'http://127.0.0.1:8080'
+const OWNER = { Authorization: 'Bearer owner' } // ignora as security rules no emulador
 
-Cypress.Commands.add('goToSignUpPage', () => {
-    cy.contains('a', 'Cadastre-se')
-      .click()
-})
+const projectId = () => Cypress.env('VITE_FIREBASE_PROJECT_ID')
+const documentosUrl = (caminho) =>
+  `${FIRESTORE_URL}/v1/projects/${projectId()}/databases/(default)/documents/${caminho}`
 
-Cypress.Commands.add('logIn', (project) => {
-    cy.get('#txtEmailSignin')
-      .should('be.visible')
-      .type(project.email)
-    cy.get('#txtPasswordSignin')
-      .should('be.visible')
-      .type(project.senha)
-    cy.contains('button', 'Entrar')
-      .click()
-    cy.contains('h1', 'Treinos favoritos')
-})
+// "dd/MM/yyyy HH:mm" -> Date, no fuso local, como o app faz
+const paraData = (texto) => {
+  const [dia, mes, ano, hora, minuto] = texto.match(/\d+/g).map(Number)
+  return new Date(ano, mes - 1, dia, hora, minuto)
+}
+
+// Conversão entre valores JavaScript e o formato da API REST do Firestore
+const paraFirestore = (valor) => {
+  if (valor instanceof Date) return { timestampValue: valor.toISOString() }
+  if (Array.isArray(valor)) return { arrayValue: { values: valor.map(paraFirestore) } }
+  if (typeof valor === 'object') return { mapValue: { fields: camposParaFirestore(valor) } }
+  if (typeof valor === 'number') return Number.isInteger(valor) ? { integerValue: String(valor) } : { doubleValue: valor }
+  return { stringValue: valor }
+}
+const camposParaFirestore = (campos) =>
+  Object.fromEntries(Object.entries(campos).map(([chave, valor]) => [chave, paraFirestore(valor)]))
+
+const deFirestore = (valor) => {
+  if ('timestampValue' in valor) return new Date(valor.timestampValue)
+  if ('arrayValue' in valor) return (valor.arrayValue.values || []).map(deFirestore)
+  if ('mapValue' in valor) return camposDeFirestore(valor.mapValue.fields)
+  if ('integerValue' in valor) return Number(valor.integerValue)
+  return Object.values(valor)[0]
+}
+const camposDeFirestore = (campos = {}) =>
+  Object.fromEntries(Object.entries(campos).map(([chave, valor]) => [chave, deFirestore(valor)]))
+
+// ---------- Emuladores ----------
 
 // Comando para limpar o Auth
 Cypress.Commands.add('clearFirebaseAuth', () => {
-    const projectId = Cypress.env('VITE_FIREBASE_PROJECT_ID') 
   cy.request({
     method: 'DELETE',
-    url: `http://127.0.0.1:9099/emulator/v1/projects/${projectId}/accounts`,
-  });
-});
+    url: `${AUTH_URL}/emulator/v1/projects/${projectId()}/accounts`
+  })
+})
 
 // Comando para limpar o Firestore
 Cypress.Commands.add('clearFirestore', () => {
-        const projectId = Cypress.env('VITE_FIREBASE_PROJECT_ID') 
   cy.request({
     method: 'DELETE',
-    url: `http://127.0.0.1:8080/emulator/v1/projects/${projectId}/databases/(default)/documents`,
-    failOnStatusCode: false
-  });
-});
+    url: `${FIRESTORE_URL}/emulator/v1/projects/${projectId()}/databases/(default)/documents`
+  })
+})
 
+// Limpa os emuladores e a sessão do Firebase, que fica no IndexedDB (o Cypress não o limpa sozinho)
+Cypress.Commands.add('limparAmbiente', () => {
+  cy.then(() => new Cypress.Promise((resolve, reject) => {
+    const pedido = window.indexedDB.deleteDatabase('firebaseLocalStorageDb')
+    pedido.onsuccess = () => resolve()
+    pedido.onerror = () => reject(new Error('Erro ao deletar o IndexedDB do Firebase'))
+  }))
+  cy.clearFirebaseAuth()
+  cy.clearFirestore()
+})
+
+// Cria o usuário só no Auth e devolve o uid
 Cypress.Commands.add('CreateFirebaseAuthUser', (project) => {
-    const apiKey = Cypress.env('VITE_FIREBASE_API_KEY')
-    cy.request({
-        method: 'POST',
-        url: `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`,
-        body: {"email":project.email,"password":project.senha,"returnSecureToken":true}
-    })
+  cy.request({
+    method: 'POST',
+    url: `${AUTH_URL}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=${Cypress.env('VITE_FIREBASE_API_KEY')}`,
+    body: { email: project.email, password: project.senha, returnSecureToken: true }
+  }).its('body.localId')
 })
 
+// Cria o usuário no Auth e em usuarios/{uid} e devolve o uid
 Cypress.Commands.add('CreateFirebaseAuthUserAndFirestore', (project) => {
-    const apiKey = Cypress.env('VITE_FIREBASE_API_KEY')
-    const projectId = Cypress.env('VITE_FIREBASE_PROJECT_ID') 
-    cy.request({
-      method: 'POST',
-      url: `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`,
-      body: { email: project.email, password: project.senha, returnSecureToken: true }
-    }).then(({ body }) => {
-      const uid = body.localId
-
-      cy.request({
-        method: 'PATCH',
-        url: `http://127.0.0.1:8080/v1/projects/${projectId}/databases/(default)/documents/usuarios/${uid}`,
-        headers: { Authorization: 'Bearer owner' }, // ignora as security rules no emulador
-        body: {
-          fields: {
-            email: { stringValue: project.email },
-            criadoEm: { timestampValue: new Date().toISOString() }
-          }
-        }
-      })
-    })
+  cy.CreateFirebaseAuthUser(project).then((uid) => {
+    cy.criarDocumento(`usuarios/${uid}`, { email: project.email, criadoEm: new Date() })
+    cy.wrap(uid, { log: false })
+  })
 })
 
-Cypress.Commands.add('preencherCampo', (xPath, value) => {
-    cy.get(xPath)
-      .should('be.visible')
-      .clear()
-      .type(value)
+Cypress.Commands.add('contarUsuariosAuth', () => {
+  cy.request({
+    method: 'POST',
+    url: `${AUTH_URL}/identitytoolkit.googleapis.com/v1/projects/${projectId()}/accounts:query`,
+    headers: OWNER,
+    body: {}
+  }).then(({ body }) => (body.userInfo || []).length)
+})
+
+Cypress.Commands.add('criarDocumento', (caminho, campos) => {
+  cy.request({
+    method: 'PATCH',
+    url: documentosUrl(caminho),
+    headers: OWNER,
+    body: { fields: camposParaFirestore(campos) }
+  })
+})
+
+// Lê uma coleção e devolve [{ id, ...campos }]
+Cypress.Commands.add('lerDocumentos', (colecao) => {
+  cy.request({ url: documentosUrl(colecao), headers: OWNER }).then(({ body }) =>
+    (body.documents || []).map(({ name, fields }) => ({ id: name.split('/').pop(), ...camposDeFirestore(fields) }))
+  )
+})
+
+// treino: { data: 'dd/MM/yyyy HH:mm', exercicios: [{ titulo, sets: [{ weight, reps }] }] }. Devolve o workoutId
+Cypress.Commands.add('criarTreino', (uid, { data, exercicios }) => {
+  const workoutId = data.replace(/\D/g, '')
+  cy.criarDocumento(`usuarios/${uid}/workouts/${workoutId}`, {
+    date: paraData(data),
+    performedExercises: exercicios.map((exercicio, i) => ({ order: i + 1, ...exercicio }))
+  })
+  cy.wrap(workoutId, { log: false })
+})
+
+// Popula o catálogo do autocomplete
+Cypress.Commands.add('criarExercicios', (titulos) => {
+  titulos.forEach((titulo, i) => cy.criarDocumento(`Exercicios/exercicio-${i + 1}`, { Titulo: titulo }))
+})
+
+// ---------- Interface ----------
+
+//Comando para cadastro de usuário com sucesso
+Cypress.Commands.add('successSignUp', (project) => {
+  cy.goToSignUpPage()
+  cy.preencherCampo(selectors.signup.email, project.email)
+  cy.preencherCampo(selectors.signup.password, project.senha)
+  cy.preencherCampo(selectors.signup.passwordConfirmation, project.senha)
+  cy.clicarBotao('Cadastre-se')
+  cy.url({ timeout: 10000 }).should('include', 'registrar_novo_treino.html')
+  cy.get('#lblUserEmail', { timeout: 10000 })
+    .should('be.visible')
+    .and('have.text', project.email)
+})
+
+Cypress.Commands.add('goToSignUpPage', () => {
+  cy.contains('a', 'Cadastre-se')
+    .click()
+})
+
+Cypress.Commands.add('logIn', (project) => {
+  cy.preencherCampo(selectors.signin.email, project.email)
+  cy.preencherCampo(selectors.signin.password, project.senha)
+  cy.clicarBotao('Entrar')
+  cy.contains('h1', 'Treinos favoritos')
+})
+
+Cypress.Commands.add('preencherCampo', (seletor, value) => {
+  cy.get(seletor)
+    .should('be.visible')
+    .clear()
+    .type(value)
 })
 
 Cypress.Commands.add('clicarBotao', (value) => {
-    cy.contains('button', value)
-      .click()
+  cy.contains('button', value)
+    .click()
+})
+
+// Abre o formulário de registro e espera ele ficar pronto. Os botões só funcionam depois que o
+// catálogo carrega, e o único sinal disso no app é a mensagem no console.
+Cypress.Commands.add('abrirRegistroDeTreino', () => {
+  let pronto = false
+  cy.visit('/rotina_treino.html', {
+    onBeforeLoad: (win) => {
+      // Sem cy.spy: ele guardaria os objetos do Firebase logados pelo app e pesaria na memória
+      const log = win.console.log
+      win.console.log = (...args) => {
+        if (args[0] === 'Exercícios carregados:') pronto = true
+        log.apply(win.console, args)
+      }
+    }
+  })
+  cy.wrap(null, { log: false }).should(() => {
+    expect(pronto, 'catálogo de exercícios carregado').to.equal(true)
+  })
+  cy.get(selectors.workout.exerciseBlock).should('have.length', 1)
+})
+
+// data: 'dd/MM/yyyy HH:mm'
+Cypress.Commands.add('informarData', (data) => {
+  cy.preencherCampo(selectors.workout.date, data)
+  cy.get(selectors.workout.date).blur()
+  cy.get(selectors.workout.date).should('have.value', data)
+})
+
+// Preenche o bloco de exercício do índice informado. Campos vazios ('') não são digitados.
+// series: [{ carga, reps }]
+Cypress.Commands.add('preencherExercicio', (indice, { nome, series }) => {
+  cy.get(selectors.workout.exerciseBlock).eq(indice).within(() => {
+    if (nome) cy.preencherCampo(selectors.workout.exerciseName, nome)
+    cy.preencherCampo(selectors.workout.seriesCount, String(series.length))
+    cy.get(selectors.workout.weight).should('have.length', series.length)
+    series.forEach(({ carga, reps }, i) => {
+      if (carga !== '') cy.get(selectors.workout.weight).eq(i).type(String(carga))
+      if (reps !== '') cy.get(selectors.workout.reps).eq(i).type(String(reps))
+    })
+  })
+})
+
+// Registra os alertas no alias @alerta
+Cypress.Commands.add('observarAlertas', () => {
+  cy.on('window:alert', cy.stub().as('alerta'))
+})
+
+// Responde aos confirm() do app e os registra no alias @confirmacao
+Cypress.Commands.add('responderConfirmacao', (resposta) => {
+  cy.on('window:confirm', cy.stub().returns(resposta).as('confirmacao'))
+})
+
+// Confere, na tela de detalhe, o nome e cada série de um exercício
+Cypress.Commands.add('validarExercicio', (indice, { titulo, sets }) => {
+  const { exerciseBlock, view } = selectors.detail
+  cy.get(`${exerciseBlock}:eq(${indice}) ${view} h2`).should('have.text', titulo)
+  cy.get(`${exerciseBlock}:eq(${indice}) ${view} h4`).should('have.length', sets.length)
+  sets.forEach(({ weight, reps }, i) => {
+    const serie = `${exerciseBlock}:eq(${indice}) ${view} .text-start:eq(${i})`
+    cy.get(`${serie} h4`).should('have.text', `Série ${i + 1}`)
+    cy.get(`${serie} p:eq(0)`).should('have.text', `${reps} Repetições`)
+    cy.get(`${serie} p:eq(1)`).should('have.text', `Carga: ${weight} kg`)
+  })
 })

@@ -1,0 +1,59 @@
+// Dados e seletores compartilhados entre os arquivos de teste
+
+export const project = {
+  email: 'teste@email.com',
+  senha: 'Senha123'
+}
+
+export const treinoPadrao = {
+  data: '10/01/2026 08:00',
+  id: '100120260800'
+}
+
+export const supino = { titulo: 'Supino', sets: [{ weight: 30, reps: 5 }, { weight: 28, reps: 6 }] }
+export const remada = { titulo: 'Remada', sets: [{ weight: 40, reps: 10 }] }
+
+export const selectors = {
+  signup: {
+    email: '#txtEmailSignup',
+    password: '#txtPasswordSignup',
+    passwordConfirmation: '#txtPasswordSignupConfirmation',
+    message: '#signup-message'
+  },
+  signin: {
+    email: '#txtEmailSignin',
+    password: '#txtPasswordSignin',
+    message: '#signin-message'
+  },
+  // Formulário de registro (rotina_treino.html)
+  workout: {
+    new: '#btnRegistrarNovoTreino',
+    date: '#textDate',
+    addExercise: '#btnAddExercise',
+    save: '#btnSave',
+    cancel: '#btnCancel',
+    exerciseBlock: '#exercicioContainer > .card',
+    exerciseName: '.exercise-input',
+    autocompleteItem: '.autocomplete-list li',
+    seriesCount: '.num-series-input',
+    weight: '.weight-input',
+    reps: '.reps-input',
+    copyWeight: '.btn-copy-weight',
+    copyReps: '.btn-copy-reps',
+    removeExercise: '.btn-remover-exercicio',
+    editExercise: '.btn-editar-exercicio',
+    summaryTitle: '.exercise-summary-title'
+  },
+  // Detalhe do treino (treino.html)
+  detail: {
+    exerciseBlock: '.exercise-block',
+    view: '.card-view',
+    edit: '.card-edit',
+    exerciseName: '.exercise-title-input',
+    editExercise: '.btn-edit-exercise',
+    deleteExercise: '.btn-delete-exercise',
+    saveExercise: '.btn-save-exercise',
+    cancelEdit: '.btn-cancel-edit',
+    deleteWorkout: '#btnDeleteWorkout'
+  }
+}

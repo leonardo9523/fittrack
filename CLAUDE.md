@@ -25,6 +25,7 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 - O app só usa emuladores quando o hostname é exatamente `localhost`. **Em `127.0.0.1` ele acessa o Firebase real**, então os testes devem sempre visitar `http://localhost:5173`.
 - Não execute specs em paralelo contra os mesmos emuladores: a limpeza de um apaga os dados do outro.
 - No Windows, `firebase emulators:exec` usa `cmd.exe`; `&` não coloca processos em segundo plano.
+- No Chrome 159, o Cypress 13.17 quebra ao passar de um arquivo para outro (`Error: * is not a valid URL`). Rode a suíte completa no Electron (padrão) ou, no Chrome, um arquivo por vez com `--spec`.
 - Não há lint nem testes unitários.
 
 ## Arquitetura
@@ -63,6 +64,7 @@ usuarios/{uid}/favoriteWorkouts/{título}   { title, exercises: [{ order, titulo
 - Data futura não é permitida. Data é obrigatória.
 - Nome de exercício é texto livre; o catálogo é só sugestão. Nome vazio é inválido.
 - Série incompleta deve gerar aviso ao usuário, tanto no registro quanto na edição; não pode ser descartada nem salva em silêncio.
+- Repetições devem ser maiores que 0. Carga 0 é válida (peso corporal), mas carga em branco torna a série incompleta.
 
 **Favoritos**
 - Guardam só os exercícios e a ordem, sem cargas e repetições.
@@ -75,49 +77,67 @@ usuarios/{uid}/favoriteWorkouts/{título}   { title, exercises: [{ order, titulo
 
 ## Divergências conhecidas no app
 
-Identificadas pela leitura do código, ainda sem teste que as comprove. São candidatas a `it.skip`; remova da lista quando forem corrigidas.
+Ao corrigir um item, reative o teste (`it.skip` → `it`) e remova o item da lista.
 
+**Comprovadas por teste (`it.skip`)**
+
+- O cadastro redireciona sem esperar o `setDoc`, e `usuarios/{uid}` não é gravado.
 - Treino na mesma data/hora sobrescreve o anterior sem aviso.
 - Data futura é aceita.
-- Série com 0 repetições é descartada em silêncio no registro e salva na edição; carga vazia vira 0.
+- Série com 0 repetições é descartada em silêncio no registro e salva na edição.
+- Carga em branco é salva como 0, no registro e na edição.
 - Exercício com nome vazio é salvo se o usuário não clicar em "Confirmar Exercício", e também na edição.
+- Deletar um exercício remove todos os que têm o mesmo nome no treino.
+- "Sair" não funciona em `treino.html` (sem listener).
+
+**Identificadas só pela leitura do código, ainda sem teste**
+
+- "Sair" não funciona em `usuario.html` (sem listener).
 - O 6º favorito é criado, mas a tela inicial só lista 5.
 - Favorito com título repetido é substituído sem confirmação.
 - Marcar "Salvar como favorito" sem título: o treino é salvo, mas o favorito falha com erro genérico.
-- Deletar a conta deixa `workouts` e `favoriteWorkouts` órfãos.
-- "Sair" não funciona em `treino.html` e `usuario.html` (sem listener).
-- Histórico vazio mostra "Ocorreu um erro ao carregar o treino." (`workoutId` não definido em `historico.js`).
 - Editar um exercício remove o campo `order`; favoritar esse treino depois falha.
-- Deletar um exercício remove todos os que têm o mesmo nome no treino.
+- Histórico vazio mostra "Ocorreu um erro ao carregar o treino." (`workoutId` não definido em `historico.js`).
+- Deletar a conta deixa `workouts` e `favoriteWorkouts` órfãos.
 - Senha atual errada na troca de senha não mostra mensagem (reautenticação fora do tratamento de erro).
+- Em `rotina_treino.html`, os botões não respondem até o catálogo `Exercicios` terminar de carregar, sem nenhuma indicação na tela.
 
 ## Convenções de teste
 
-- **Um arquivo por funcionalidade** em `cypress/e2e/`: `login.cy.js`, `cadastro.cy.js`, `treino.cy.js`, `favoritos.cy.js`, `historico.cy.js`, `usuario.cy.js`. O `spec.cy.js` atual é o arquivo único legado, ainda não dividido; não adicione casos novos nele.
-- Seletores e dados usados por mais de um arquivo devem ficar em um módulo compartilhado em `cypress/support/`, não copiados entre specs.
+- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro) e `treino_detalhe` (detalhe e edição). A criar: `favoritos`, `historico` e `usuario`.
+- Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.
+- Mantenha os arquivos com até uns 15 testes ativos: com muitos testes seguidos, o navegador do Cypress já travou por falta de memória.
+- Não use `cy.spy` em `console.log`: o app loga objetos enormes do Firebase, e o spy os mantém na memória.
 - Prefira `id` ou classes semânticas (`.weight-input`, `.reps-input`) a cadeias de `:nth-child`. Para o bloco de um exercício, use `.within()` ou `.eq()`.
-- Cada teste deve ser independente: limpe Auth, Firestore e o IndexedDB `firebaseLocalStorageDb` (onde fica a sessão do Firebase) e crie os próprios dados.
+- Cada teste deve ser independente: chame `cy.limparAmbiente()` no `beforeEach` e crie os próprios dados.
 - Crie pré-condições via API (`cy.request`), não pela interface, exceto quando a interface é o que está sendo testado.
-- Em `alert`/`confirm`/`prompt`, use `cy.stub` e verifique a chamada. Só `cy.on('window:alert')` não falha se o alerta não aparecer.
+- Em `alert`/`confirm`/`prompt`, use stub e verifique a chamada (`observarAlertas`, `responderConfirmacao`). Só `cy.on('window:alert')` não falha se o alerta não aparecer.
+- Ao salvar ou deletar, confira também o que ficou no Firestore com `lerDocumentos`, não só a tela.
 - O emulador começa vazio, sem `Exercicios`: testes de autocomplete precisam criar o catálogo.
 
 Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 
 | Comando | Uso |
 |---|---|
-| `clearFirebaseAuth()` / `clearFirestore()` | Limpam os emuladores |
-| `CreateFirebaseAuthUser(project)` | Cria usuário só no Auth, via API |
-| `CreateFirebaseAuthUserAndFirestore(project)` | Cria usuário no Auth e em `usuarios/{uid}`, via API |
+| `limparAmbiente()` | Limpa Auth, Firestore e a sessão do Firebase (IndexedDB) |
+| `CreateFirebaseAuthUser(project)` | Cria usuário só no Auth, via API, e devolve o `uid` |
+| `CreateFirebaseAuthUserAndFirestore(project)` | Cria usuário no Auth e em `usuarios/{uid}`, via API, e devolve o `uid` |
+| `contarUsuariosAuth()` | Quantidade de contas no Auth |
+| `criarTreino(uid, { data, exercicios })` | Cria um treino via API e devolve o `workoutId` |
+| `criarExercicios(titulos)` | Popula o catálogo do autocomplete |
+| `criarDocumento(caminho, campos)` / `lerDocumentos(colecao)` | Gravam e leem qualquer dado no Firestore, ignorando as regras de segurança |
 | `logIn(project)` / `successSignUp(project)` | Login e cadastro pela interface |
 | `goToSignUpPage()` | Vai do login ao cadastro |
-| `preencherCampo(seletor, valor)` | Limpa e digita (o parâmetro se chama `xPath`, mas é seletor CSS) |
-| `clicarBotao(texto)` | Clica no botão pelo texto |
-
-Para gravar direto no Firestore do emulador, envie o header `Authorization: Bearer owner`.
+| `preencherCampo(seletor, valor)` / `clicarBotao(texto)` | Limpa e digita; clica no botão pelo texto |
+| `abrirRegistroDeTreino()` | Abre `rotina_treino.html` e espera os botões ficarem ativos |
+| `informarData('dd/MM/yyyy HH:mm')` | Preenche a data do treino |
+| `preencherExercicio(indice, { nome, series: [{ carga, reps }] })` | Preenche um bloco; `''` deixa o campo em branco |
+| `validarExercicio(indice, { titulo, sets })` | Confere um exercício em `treino.html` |
+| `observarAlertas()` / `responderConfirmacao(bool)` | Registram em `@alerta` e `@confirmacao` |
 
 ## CI
 
-- Push na `main` (`firebase-hosting-merge.yml`): roda o Cypress no Chrome com emuladores e grava no Cypress Cloud. Apesar do nome, **não faz deploy**.
+- Push na `main` (`firebase-hosting-merge.yml`): roda o Cypress no Electron com emuladores (não troque para Chrome: veja a incompatibilidade em "Comandos") e grava no Cypress Cloud. Apesar do nome, **não faz deploy**.
 - Pull request (`firebase-hosting-pull-request.yml`): faz build e deploy de preview; **não roda os testes**.
 
 ## Regras de segurança do Firestore
