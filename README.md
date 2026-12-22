@@ -111,7 +111,7 @@ npm run dev
 O projeto será iniciado em:
 
 ```bash
-http://localhost:4173
+http://localhost:5173
 ```
 
 ## Build para produção

@@ -16,7 +16,7 @@ Os testes precisam de emuladores e Vite rodando, cada um em seu terminal:
 
 ```bash
 firebase emulators:start --only auth,firestore   # Auth 9099, Firestore 8080 (requer Java 21)
-npm run dev -- --port 5173                       # os testes usam 5173; o padrão do script é 4173
+npm run dev                                      # http://localhost:5173, a porta usada pelos testes
 npm run test:e2e                                 # ou test:e2e:open para a interface
 npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 ```
