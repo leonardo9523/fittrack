@@ -46,7 +46,7 @@ jobs:
       - name: Cypress run
         uses: cypress-io/github-action@v7
         with:
-          browser: chrome
+          browser: electron
           record: true
         env:
           FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
