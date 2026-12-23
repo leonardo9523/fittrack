@@ -1,8 +1,8 @@
 import { db, auth } from './firebase-config.js';
 import { collection, getDocs, query, doc, setDoc, Timestamp, getDoc, deleteDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
-import { parseCustomDate, generateWorkoutId } from './regras/datas.js';
-import { montarExercicios, lerNumeroDeSeries, filtrarExercicios } from './regras/treino.js';
+import { parseCustomDate, generateWorkoutId, validarData } from './regras/datas.js';
+import { montarExercicios, validarExercicios, lerNumeroDeSeries, filtrarExercicios } from './regras/treino.js';
 import { montarExerciciosFavoritos } from './regras/favoritos.js';
 
 
@@ -20,7 +20,10 @@ async function main() {
     const switchEditFavorite = document.getElementById("switchEditFavorite");
     const divDeleteFavorite = document.getElementById("divDeleteFavorite");
     let title = null;
+    let exercises = []; // Catálogo do autocomplete
 
+    // Sem await: a tela funciona enquanto o catálogo carrega
+    carregarCatalogo();
 
     onAuthStateChanged(auth, (user) => {
       if (user) {
@@ -56,18 +59,17 @@ async function main() {
       }
     });
     
-    // 1. BUSCAR OS DADOS DO FIREBASE (COM TRATAMENTO DE ERRO)
-    let exercises = [];
-    try {
-        const q = query(collection(db, "Exercicios")); // Garanta que o nome da coleção é "Exercicios"
-        const querySnapshot = await getDocs(q);
-        exercises = querySnapshot.docs.map(doc => doc.data().Titulo);
-        console.log("Exercícios carregados:", exercises);
-    } catch (error) {
-        console.error("Erro ao buscar exercícios do Firebase:", error);
-        // Opcional: mostrar um alerta para o usuário
-        alert("Não foi possível carregar a lista de exercícios. Tente recarregar a página.");
-        return; // Interrompe a execução se os dados essenciais não puderem ser carregados
+    // O catálogo é só sugestão: se falhar, ainda dá para digitar o nome e salvar o treino
+    async function carregarCatalogo() {
+        try {
+            const q = query(collection(db, "Exercicios")); // Garanta que o nome da coleção é "Exercicios"
+            const querySnapshot = await getDocs(q);
+            exercises = querySnapshot.docs.map(doc => doc.data().Titulo);
+            console.log("Exercícios carregados:", exercises);
+        } catch (error) {
+            console.error("Erro ao buscar exercícios do Firebase:", error);
+            alert("Não foi possível carregar as sugestões de exercícios. Você ainda pode digitar o nome.");
+        }
     }
 
     async function criarBlocosDeExercicioTreinoFavorito(title, uid) {
@@ -299,8 +301,9 @@ async function main() {
             return;
         }
         const workoutDateString = txtDate.value;
-        if (!txtDate.value) {
-            alert("Por favor, selecione a data do treino.");
+        const erroData = validarData(workoutDateString);
+        if (erroData) {
+            alert(erroData);
             return;
         }
         const blocos = document.querySelectorAll('.card-content-edit');
@@ -309,9 +312,25 @@ async function main() {
             return;
         }
 
-        //btnSave.disabled = true;
-        //btnSave.textContent = "Salvando...";
-        
+        const valores = Array.from(blocos, bloco => {
+            const repsInputs = bloco.querySelectorAll('.reps-input');
+            return {
+                titulo: bloco.querySelector('.exercise-input').value,
+                series: Array.from(bloco.querySelectorAll('.weight-input'), (weightInput, i) => ({
+                    carga: weightInput.value,
+                    reps: repsInputs[i].value
+                }))
+            };
+        });
+        const erroExercicios = validarExercicios(valores);
+        if (erroExercicios) {
+            alert(erroExercicios);
+            return;
+        }
+
+        // Evita que um segundo clique encontre o treino que o primeiro acabou de salvar
+        btnSave.disabled = true;
+
         try {
             // ### PASSO 1: Converter a string para um objeto Date do JavaScript ###
             const jsDate = parseCustomDate(workoutDateString);
@@ -319,23 +338,8 @@ async function main() {
             // ### PASSO 2: Converter o objeto Date para um Timestamp do Firestore ###
             const firestoreTimestamp = Timestamp.fromDate(jsDate);
 
-            const workoutId = generateWorkoutId(txtDate.value);
-            const rotina = montarExercicios(Array.from(blocos, bloco => {
-                const weightInputs = bloco.querySelectorAll('.weight-input');
-                const repsInputs = bloco.querySelectorAll('.reps-input');
-                return {
-                    titulo: bloco.querySelector('.exercise-input').value,
-                    series: Array.from(weightInputs, (weightInput, i) => ({
-                        carga: weightInput.value,
-                        reps: repsInputs[i].value
-                    }))
-                };
-            }));
-
-            if (rotina.length === 0) {
-                alert('Nenhum exercício válido foi adicionado. Verifique os campos e tente novamente.');
-                return;
-            }
+            const workoutId = generateWorkoutId(workoutDateString);
+            const rotina = montarExercicios(valores);
 
             // Monta o objeto final do treino
             const workoutData = {
@@ -345,7 +349,14 @@ async function main() {
 
             // Cria a referência para o novo documento de treino
             const workoutDocRef = doc(db, "usuarios", currentUser.uid, "workouts", workoutId);
-            
+
+            // Só pode haver um treino por data e hora
+            if ((await getDoc(workoutDocRef)).exists()) {
+                alert(`Já existe um treino registrado em ${workoutDateString}. Escolha outra data ou horário.`);
+                btnSave.disabled = false;
+                return;
+            }
+
             // Salva os dados no Firestore
             await setDoc(workoutDocRef, workoutData);
 
@@ -382,6 +393,7 @@ async function main() {
         } catch (error) {
             console.error("Erro ao salvar a rotina:", error);
             alert("Ocorreu um erro ao salvar o treino. Tente novamente.");
+            btnSave.disabled = false;
         }
     });
 

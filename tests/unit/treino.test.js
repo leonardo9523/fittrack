@@ -6,7 +6,8 @@ import {
   montarExercicioEditado,
   montarExercicios,
   redimensionarSeries,
-  removerExercicio
+  removerExercicio,
+  validarExercicios
 } from '../../src/regras/treino.js'
 
 describe('montarExercicios', () => {
@@ -26,12 +27,9 @@ describe('montarExercicios', () => {
     expect(exercicio.sets).toEqual([{ weight: 0, reps: 20 }])
   })
 
-  it('ignora exercício sem séries e não pula a numeração', () => {
-    const exercicios = montarExercicios([
-      { titulo: 'Sem séries', series: [] },
-      { titulo: 'Remada', series: [{ carga: '40', reps: '10' }] }
-    ])
-    expect(exercicios).toEqual([{ order: 1, titulo: 'Remada', sets: [{ weight: 40, reps: 10 }] }])
+  it('remove espaços nas pontas do nome', () => {
+    const [exercicio] = montarExercicios([{ titulo: ' Supino ', series: [{ carga: '30', reps: '5' }] }])
+    expect(exercicio.titulo).toBe('Supino')
   })
 
   it('devolve lista vazia sem exercícios', () => {
@@ -58,9 +56,13 @@ describe('montarExercicioEditado', () => {
     expect(original).toEqual({ order: 2, titulo: 'Supino', sets: [{ weight: 30, reps: 5 }] })
   })
 
-  // BUG (src/regras/treino.js): a edição descarta o order, e favoritar esse treino depois falha
-  it.skip('mantém a ordem do exercício', () => {
-    expect(montarExercicioEditado(original, 'Supino reto', [{ carga: '30', reps: '5' }]).order).toBe(2)
+  it('mantém a ordem do exercício', () => {
+    expect(montarExercicioEditado(original, 'Supino reto', [{ carga: '30', reps: '5' }], 1).order).toBe(2)
+  })
+
+  it('usa a posição na lista se o exercício foi salvo sem ordem', () => {
+    const { order, ...semOrdem } = original
+    expect(montarExercicioEditado(semOrdem, 'Supino', [{ carga: '30', reps: '5' }], 3).order).toBe(3)
   })
 })
 
@@ -78,8 +80,7 @@ describe('removerExercicio', () => {
     expect(lista).toEqual([supino, remada])
   })
 
-  // BUG (src/regras/treino.js): o filtro é pelo nome e remove todos os exercícios iguais
-  it.skip('mantém outro exercício com o mesmo nome', () => {
+  it('mantém outro exercício com o mesmo nome', () => {
     const outroSupino = { order: 2, titulo: 'Supino', sets: [{ weight: 20, reps: 15 }] }
     expect(removerExercicio([supino, outroSupino], supino)).toEqual([outroSupino])
   })
@@ -104,6 +105,11 @@ describe('redimensionarSeries', () => {
 
   it('ao diminuir, descarta as últimas séries', () => {
     expect(redimensionarSeries(series, 1)).toEqual([{ weight: '30', reps: '5' }])
+  })
+
+  it('mantém em branco o que estava em branco e preserva o 0', () => {
+    expect(redimensionarSeries([{ weight: '', reps: '' }, { weight: '0', reps: '5' }], 2))
+      .toEqual([{ weight: '', reps: '' }, { weight: '0', reps: '5' }])
   })
 })
 
@@ -130,12 +136,36 @@ describe('contarSeries', () => {
   })
 })
 
-// O app ainda não tem código que valide estas regras (ver CLAUDE.md).
-// Escreva o teste junto com a função, na correção.
-describe('validação do treino', () => {
-  it.todo('recusa data futura')
-  it.todo('recusa treino na mesma data e hora de outro')
-  it.todo('recusa série com 0 repetições, no registro e na edição')
-  it.todo('recusa carga em branco, no registro e na edição')
-  it.todo('recusa exercício com nome vazio, no registro e na edição')
+describe('validarExercicios', () => {
+  const comSerie = (carga, reps) => [{ titulo: 'Supino', series: [{ carga: '30', reps: '5' }, { carga, reps }] }]
+
+  it.each([['30', '5'], ['27.5', '1'], ['0', '20']])('aceita carga %s com %s repetições', (carga, reps) => {
+    expect(validarExercicios(comSerie(carga, reps))).toBeNull()
+  })
+
+  const repsInvalidas = 'Supino, série 2: as repetições devem ser um número inteiro maior que 0.'
+  it.each([
+    ['carga em branco', '', '5', 'Supino, série 2: informe a carga (use 0 para peso corporal).'],
+    ['carga negativa', '-0.5', '5', 'Supino, série 2: a carga não pode ser negativa.'],
+    ['repetições em branco', '30', '', 'Supino, série 2: informe as repetições.'],
+    ['0 repetições', '30', '0', repsInvalidas],
+    ['repetições negativas', '30', '-1', repsInvalidas],
+    ['repetições fracionadas', '30', '5.5', repsInvalidas]
+  ])('recusa %s', (_, carga, reps, mensagem) => {
+    expect(validarExercicios(comSerie(carga, reps))).toBe(mensagem)
+  })
+
+  it.each([[''], ['   ']])('recusa nome vazio ("%s") e indica a posição', (titulo) => {
+    expect(validarExercicios([...comSerie('30', '5'), { titulo, series: [{ carga: '30', reps: '5' }] }]))
+      .toBe('Exercício 2: informe o nome.')
+  })
+
+  it('na edição, usa a posição informada', () => {
+    expect(validarExercicios([{ titulo: '', series: [] }], 3)).toBe('Exercício 3: informe o nome.')
+  })
+
+  it('recusa exercício sem séries, mesmo com outro válido', () => {
+    expect(validarExercicios([...comSerie('30', '5'), { titulo: 'Remada', series: [] }]))
+      .toBe('Remada: informe o número de séries (1 a 10).')
+  })
 })

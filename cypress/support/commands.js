@@ -146,6 +146,8 @@ Cypress.Commands.add('logIn', (project) => {
   cy.preencherCampo(selectors.signin.password, project.senha)
   cy.clicarBotao('Entrar')
   cy.contains('h1', 'Treinos favoritos')
+  // O título é fixo no HTML; o e-mail só aparece quando o Firebase confirma a sessão
+  cy.get('#lblUserEmail').should('have.text', project.email)
 })
 
 Cypress.Commands.add('preencherCampo', (seletor, value) => {
@@ -160,8 +162,8 @@ Cypress.Commands.add('clicarBotao', (value) => {
     .click()
 })
 
-// Abre o formulário de registro e espera ele ficar pronto. Os botões só funcionam depois que o
-// catálogo carrega, e o único sinal disso no app é a mensagem no console.
+// Abre o formulário de registro e espera o catálogo do autocomplete. O único sinal disso no app é
+// a mensagem no console.
 Cypress.Commands.add('abrirRegistroDeTreino', () => {
   let pronto = false
   cy.visit('/rotina_treino.html', {

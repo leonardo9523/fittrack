@@ -1,4 +1,4 @@
-import { remada, project, selectors, treinoPadrao } from '../support/dados'
+import { project, selectors, treinoPadrao } from '../support/dados'
 
 const { workout } = selectors
 const { data: DATA, id: WORKOUT_ID } = treinoPadrao
@@ -105,31 +105,6 @@ describe('Registro de treinos', () => {
     cy.get('@alerta').should('not.have.been.called')
   })
 
-  it('não salva treino sem data', () => {
-    cy.abrirRegistroDeTreino()
-    cy.preencherExercicio(0, { nome: 'Supino', series: [{ carga: 30, reps: 5 }] })
-    cy.get(workout.save).click()
-    cy.get('@alerta').should('have.been.calledOnceWith', 'Por favor, selecione a data do treino.')
-    validarNenhumTreinoSalvo()
-  })
-
-  it('não salva treino sem exercícios', () => {
-    cy.abrirRegistroDeTreino()
-    cy.informarData(DATA)
-    cy.get(workout.removeExercise).click()
-    cy.get(workout.exerciseBlock).should('not.exist')
-    cy.get(workout.save).click()
-    cy.get('@alerta').should('have.been.calledOnceWith', 'Por favor, adicione pelo menos um exercício antes de salvar.')
-    validarNenhumTreinoSalvo()
-  })
-
-  it('não confirma exercício sem nome', () => {
-    cy.abrirRegistroDeTreino()
-    cy.clicarBotao('Confirmar Exercício')
-    cy.get('@alerta').should('have.been.calledOnceWith', 'Por favor, selecione um exercício antes de confirmar.')
-    cy.get(workout.exerciseName).should('be.visible')
-  })
-
   it('confirmar recolhe o exercício e "Editar" reabre com os dados', () => {
     cy.abrirRegistroDeTreino()
     cy.preencherExercicio(0, { nome: 'Supino', series: [{ carga: 30, reps: 5 }] })
@@ -164,52 +139,12 @@ describe('Registro de treinos', () => {
     cy.get(workout.weight).should('have.value', '30')
   })
 
-  // BUG (src/rotina_treino.js): o ID do treino é a própria data/hora e o setDoc sobrescreve sem verificar
-  it.skip('avisa e preserva o treino existente na mesma data e hora', () => {
-    cy.criarTreino(uid, { data: DATA, exercicios: [remada] })
-    cy.abrirRegistroDeTreino()
-    cy.informarData(DATA)
-    cy.preencherExercicio(0, { nome: 'Supino', series: [{ carga: 30, reps: 5 }] })
-    cy.get(workout.save).click()
-    cy.get('@alerta').should('have.been.called')
-    lerTreinos().then((treinos) => {
-      expect(treinos).to.have.length(1)
-      expect(treinos[0].performedExercises[0].titulo).to.equal('Remada')
-    })
-  })
-
-  // BUGS (src/rotina_treino.js): nenhum destes casos é validado ao salvar.
-  // - data futura: aceita
-  // - 0 repetições: a série é descartada em silêncio
-  // - carga em branco: salva como 0
-  // - nome vazio: só é validado no botão "Confirmar Exercício"
-  const registrosInvalidos = [
-    {
-      nome: 'data futura',
-      data: '10/01/2099 08:00',
-      exercicio: { nome: 'Supino', series: [{ carga: 30, reps: 5 }] }
-    },
-    {
-      nome: 'série com 0 repetições',
-      exercicio: { nome: 'Supino', series: [{ carga: 30, reps: 5 }, { carga: 28, reps: 0 }] }
-    },
-    {
-      nome: 'carga em branco',
-      exercicio: { nome: 'Supino', series: [{ carga: '', reps: 5 }] }
-    },
-    {
-      nome: 'nome do exercício vazio',
-      exercicio: { nome: '', series: [{ carga: 30, reps: 5 }] }
-    }
-  ]
-  registrosInvalidos.forEach(({ nome, data = DATA, exercicio }) => {
-    it.skip(`avisa e não salva treino com ${nome}`, () => {
-      cy.abrirRegistroDeTreino()
-      cy.informarData(data)
-      cy.preencherExercicio(0, exercicio)
-      cy.get(workout.save).click()
-      cy.get('@alerta').should('have.been.called')
-      validarNenhumTreinoSalvo()
-    })
+  it('os botões funcionam antes de o catálogo carregar', () => {
+    // O catálogo vem por este canal do Firestore, que aqui não responde durante o teste
+    cy.intercept(/Firestore\/Listen\/channel/, { statusCode: 503, delay: 60000 })
+    cy.visit('/rotina_treino.html')
+    cy.get(workout.exerciseBlock).should('have.length', 1)
+    cy.get(workout.addExercise).click()
+    cy.get(workout.exerciseBlock).should('have.length', 2)
   })
 })

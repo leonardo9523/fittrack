@@ -4,9 +4,9 @@ Registro de sessões de treino. HTML + JavaScript puro (sem framework), Vite, Fi
 
 ## Regra principal de trabalho
 
-O foco atual é **ampliar os testes** antes de corrigir os bugs do app. Ao escrever testes:
+Trabalhe sempre em uma branch própria, com pull request; nada vai direto na `main`, e o merge é do autor. Ao corrigir um bug, escreva antes o teste que falha por causa dele. Ao escrever testes:
 
-- **Nunca altere o código do app** (`src/`, `*.html`) para fazer um teste passar. Quem corrige o app é o autor.
+- **Nunca altere o código do app** (`src/`, `*.html`) só para fazer um teste passar. Bug encontrado em um trabalho que não era de correção é relatado, não corrigido.
 - O teste deve validar a **regra de negócio** descrita abaixo, não o comportamento atual quando os dois divergem.
 - Se o app violar a regra, deixe o teste como `it.skip`, com um comentário explicando o bug, e relate-o na resposta. Rode o teste sem o `skip` antes, para confirmar que ele falha pelo motivo esperado.
 
@@ -70,7 +70,9 @@ usuarios/{uid}/favoriteWorkouts/{título}   { title, exercises: [{ order, titulo
 - Data futura não é permitida. Data é obrigatória.
 - Nome de exercício é texto livre; o catálogo é só sugestão. Nome vazio é inválido.
 - Série incompleta deve gerar aviso ao usuário, tanto no registro quanto na edição; não pode ser descartada nem salva em silêncio.
-- Repetições devem ser maiores que 0. Carga 0 é válida (peso corporal), mas carga em branco torna a série incompleta.
+- Repetições devem ser um número inteiro maior que 0. Carga 0 é válida (peso corporal), carga negativa não, e carga em branco torna a série incompleta.
+- Exercício sem nenhuma série também gera aviso e bloqueia o salvamento.
+- Um treino não pode ficar sem exercícios: ao deletar o último, o app oferece deletar o treino inteiro.
 
 **Favoritos**
 - Guardam só os exercícios e a ordem, sem cargas e repetições.
@@ -88,14 +90,7 @@ Ao corrigir um item, reative os testes E2E e unitários (`it.skip` → `it`), tr
 **Comprovadas por teste (`it.skip`)**
 
 - O cadastro redireciona sem esperar o `setDoc`, e `usuarios/{uid}` não é gravado.
-- Treino na mesma data/hora sobrescreve o anterior sem aviso.
-- Data futura é aceita.
-- Série com 0 repetições é descartada em silêncio no registro e salva na edição.
-- Carga em branco é salva como 0, no registro e na edição.
-- Exercício com nome vazio é salvo se o usuário não clicar em "Confirmar Exercício", e também na edição.
-- Deletar um exercício remove todos os que têm o mesmo nome no treino.
 - "Sair" não funciona em `treino.html` (sem listener).
-- Editar um exercício remove o campo `order` (unitário); por leitura do código, favoritar esse treino depois falha.
 - Na troca de senha, os erros de sessão expirada e genérico falam em excluir a conta (unitário).
 
 **Identificadas só pela leitura do código, ainda sem teste**
@@ -107,7 +102,6 @@ Ao corrigir um item, reative os testes E2E e unitários (`it.skip` → `it`), tr
 - Histórico vazio mostra "Ocorreu um erro ao carregar o treino." (`workoutId` não definido em `historico.js`).
 - Deletar a conta deixa `workouts` e `favoriteWorkouts` órfãos.
 - Senha atual errada na troca de senha não mostra mensagem (reautenticação fora do tratamento de erro).
-- Em `rotina_treino.html`, os botões não respondem até o catálogo `Exercicios` terminar de carregar, sem nenhuma indicação na tela.
 
 ## Convenções de teste
 
@@ -120,7 +114,7 @@ Ao corrigir um item, reative os testes E2E e unitários (`it.skip` → `it`), tr
 
 **E2E** (`cypress/e2e/`)
 
-- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro) e `treino_detalhe` (detalhe e edição). A criar: `favoritos`, `historico` e `usuario`.
+- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros) e `treino_edicao`. A criar: `favoritos`, `historico` e `usuario`.
 - Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.
 - Mantenha os arquivos com até uns 15 testes ativos: com muitos testes seguidos, o navegador do Cypress já travou por falta de memória.
 - Não use `cy.spy` em `console.log`: o app loga objetos enormes do Firebase, e o spy os mantém na memória.
@@ -145,7 +139,7 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 | `logIn(project)` / `successSignUp(project)` | Login e cadastro pela interface |
 | `goToSignUpPage()` | Vai do login ao cadastro |
 | `preencherCampo(seletor, valor)` / `clicarBotao(texto)` | Limpa e digita; clica no botão pelo texto |
-| `abrirRegistroDeTreino()` | Abre `rotina_treino.html` e espera os botões ficarem ativos |
+| `abrirRegistroDeTreino()` | Abre `rotina_treino.html` e espera o catálogo do autocomplete |
 | `informarData('dd/MM/yyyy HH:mm')` | Preenche a data do treino |
 | `preencherExercicio(indice, { nome, series: [{ carga, reps }] })` | Preenche um bloco; `''` deixa o campo em branco |
 | `validarExercicio(indice, { titulo, sets })` | Confere um exercício em `treino.html` |
@@ -153,8 +147,10 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 
 ## CI
 
-- Push na `main` (`firebase-hosting-merge.yml`): roda os unitários e depois o Cypress no Electron com emuladores (não troque para Chrome: veja a incompatibilidade em "Comandos") e grava no Cypress Cloud. Apesar do nome, **não faz deploy**.
-- Pull request (`firebase-hosting-pull-request.yml`): roda os unitários, faz build e deploy de preview; **não roda os E2E**.
+- Push na `main` e pull request (`firebase-hosting-merge.yml`, workflow "Testes"): roda os unitários e depois o Cypress no Electron com emuladores (não troque para Chrome: veja a incompatibilidade em "Comandos") e grava no Cypress Cloud. Apesar do nome, **não faz deploy**.
+- Pull request (`firebase-hosting-pull-request.yml`): roda os unitários, faz build e deploy de preview.
+- Quando um E2E falha, as telas ficam no artefato `telas-de-erro` da execução.
+- **Falha intermitente conhecida:** em 2026-12-22, um teste de `treino_detalhe` falhou uma vez no CI porque o exercício não apareceu em 15 s, e passou ao repetir. A causa não foi encontrada em cerca de 700 repetições. Se voltar, veja o artefato antes de repetir a execução.
 
 ## Regras de segurança do Firestore
 
