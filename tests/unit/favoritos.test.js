@@ -12,6 +12,13 @@ describe('montarExerciciosFavoritos', () => {
       { titulo: 'Remada', order: 2 }
     ])
   })
+
+  it('usa a posição na lista para exercícios salvos sem ordem', () => {
+    expect(montarExerciciosFavoritos([{ titulo: 'Supino' }, { titulo: 'Remada' }])).toStrictEqual([
+      { titulo: 'Supino', order: 1 },
+      { titulo: 'Remada', order: 2 }
+    ])
+  })
 })
 
 // O app ainda não tem código que valide estas regras (ver CLAUDE.md)

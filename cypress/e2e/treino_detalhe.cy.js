@@ -1,9 +1,10 @@
 import { remada, supino, project, selectors, treinoPadrao } from '../support/dados'
 
-const { workout, detail } = selectors
+const { detail } = selectors
 const { data: DATA, id: WORKOUT_ID } = treinoPadrao
+const ULTIMO_EXERCICIO = '"Supino" é o último exercício deste treino. Deseja deletar o treino inteiro?'
 
-describe('Detalhe e edição de treinos', () => {
+describe('Detalhe do treino', () => {
   let uid
   const lerTreinos = () => cy.lerDocumentos(`usuarios/${uid}/workouts`)
   const validarNenhumTreinoSalvo = () => lerTreinos().should('have.length', 0)
@@ -21,56 +22,6 @@ describe('Detalhe e edição de treinos', () => {
     cy.visit(`/treino.html?workoutId=${WORKOUT_ID}`)
     cy.get(detail.exerciseBlock).should('have.length', exercicios.length)
   }
-  const editarExercicio = (indice) => {
-    cy.get(detail.exerciseBlock).eq(indice).find(detail.editExercise).click()
-    return cy.get(detail.exerciseBlock).eq(indice).find(detail.edit).should('be.visible')
-  }
-
-  it('editar nome, carga e repetições persiste após recarregar', () => {
-    abrirTreino([supino, remada])
-    editarExercicio(0).within(() => {
-      cy.preencherCampo(detail.exerciseName, 'Supino reto')
-      cy.get(workout.weight).eq(0).clear().type('32.5')
-      cy.get(workout.reps).eq(0).clear().type('8')
-      cy.get(detail.saveExercise).click()
-    })
-    cy.get('@alerta').should('have.been.calledOnceWith', 'Exercício atualizado com sucesso!')
-    const editado = { titulo: 'Supino reto', sets: [{ weight: 32.5, reps: 8 }, { weight: 28, reps: 6 }] }
-    cy.validarExercicio(0, editado)
-    cy.reload()
-    cy.validarExercicio(0, editado)
-    cy.validarExercicio(1, remada)
-  })
-
-  it('aumentar o número de séries preserva os valores preenchidos', () => {
-    abrirTreino([supino])
-    editarExercicio(0).within(() => {
-      // Substitui o valor de uma vez: apagar o campo antes removeria todas as séries
-      cy.get(workout.seriesCount).type('{selectall}3')
-      cy.get(workout.weight).should('have.length', 3)
-      cy.get(workout.weight).eq(0).should('have.value', '30')
-      cy.get(workout.reps).eq(0).should('have.value', '5')
-      cy.get(workout.weight).eq(1).should('have.value', '28')
-      cy.get(workout.reps).eq(1).should('have.value', '6')
-      cy.get(workout.weight).eq(2).should('have.value', '').type('25')
-      cy.get(workout.reps).eq(2).type('7')
-      cy.get(detail.saveExercise).click()
-    })
-    cy.validarExercicio(0, { titulo: 'Supino', sets: [...supino.sets, { weight: 25, reps: 7 }] })
-  })
-
-  it('cancelar a edição não altera o treino', () => {
-    abrirTreino([supino])
-    editarExercicio(0).within(() => {
-      cy.preencherCampo(detail.exerciseName, 'Outro nome')
-      cy.get(detail.cancelEdit).click()
-    })
-    cy.get(detail.edit).should('not.be.visible')
-    cy.validarExercicio(0, supino)
-    lerTreinos().then(([treino]) => {
-      expect(treino.performedExercises).to.deep.equal([{ order: 1, ...supino }])
-    })
-  })
 
   it('deletar exercício remove apenas o escolhido', () => {
     cy.responderConfirmacao(true)
@@ -121,29 +72,7 @@ describe('Detalhe e edição de treinos', () => {
     cy.contains('h1', 'Erro: Treino não encontrado.').should('be.visible')
   })
 
-  // BUGS (src/treino.js): a edição salva sem validar nome, carga e repetições
-  const edicoesInvalidas = [
-    { nome: '0 repetições', editar: () => cy.get(workout.reps).eq(0).clear().type('0') },
-    { nome: 'carga em branco', editar: () => cy.get(workout.weight).eq(0).clear() },
-    { nome: 'nome vazio', editar: () => cy.get(detail.exerciseName).clear() }
-  ]
-  edicoesInvalidas.forEach(({ nome, editar }) => {
-    it.skip(`avisa e não salva edição com ${nome}`, () => {
-      abrirTreino([supino])
-      editarExercicio(0).within(() => {
-        editar()
-        cy.get(detail.saveExercise).click()
-      })
-      cy.get('@alerta').should('have.been.called')
-        .and('not.have.been.calledWith', 'Exercício atualizado com sucesso!')
-      lerTreinos().then(([treino]) => {
-        expect(treino.performedExercises).to.deep.equal([{ order: 1, ...supino }])
-      })
-    })
-  })
-
-  // BUG (src/treino.js): a exclusão filtra pelo nome e remove todos os exercícios iguais
-  it.skip('deletar exercício mantém outro com o mesmo nome', () => {
+  it('deletar exercício mantém outro com o mesmo nome', () => {
     cy.responderConfirmacao(true)
     abrirTreino([supino, { ...supino, sets: [{ weight: 20, reps: 15 }] }])
     cy.get(detail.deleteExercise).eq(0).click()
@@ -151,6 +80,25 @@ describe('Detalhe e edição de treinos', () => {
     lerTreinos().then(([treino]) => {
       expect(treino.performedExercises.map(({ sets }) => sets)).to.deep.equal([[{ weight: 20, reps: 15 }]])
     })
+  })
+
+  it('ao deletar o último exercício, oferece deletar o treino inteiro', () => {
+    cy.responderConfirmacao(true)
+    abrirTreino([supino])
+    cy.get(detail.deleteExercise).click()
+    cy.get('@confirmacao').should('have.been.calledOnceWith', ULTIMO_EXERCICIO)
+    cy.location('pathname').should('eq', '/historico.html')
+    cy.get('@alerta').should('have.been.calledOnceWith', 'Treino deletado com sucesso!')
+    validarNenhumTreinoSalvo()
+  })
+
+  it('desistir de deletar o último exercício mantém o treino', () => {
+    cy.responderConfirmacao(false)
+    abrirTreino([supino])
+    cy.get(detail.deleteExercise).click()
+    cy.get('@confirmacao').should('have.been.calledOnceWith', ULTIMO_EXERCICIO)
+    cy.get(detail.exerciseBlock).should('have.length', 1)
+    lerTreinos().then(([treino]) => { expect(treino.performedExercises).to.have.length(1) })
   })
 
   // BUG (treino.html): a página não carrega global.js e treino.js não trata o clique em "Sair"

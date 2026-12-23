@@ -54,6 +54,7 @@ export const selectors = {
     deleteExercise: '.btn-delete-exercise',
     saveExercise: '.btn-save-exercise',
     cancelEdit: '.btn-cancel-edit',
+    favorite: '#btnFavoriteWorkout',
     deleteWorkout: '#btnDeleteWorkout'
   }
 }

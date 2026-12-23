@@ -2,7 +2,7 @@ import { db, auth } from './firebase-config.js';
 import { doc, getDoc, getDocs, deleteDoc, updateDoc, query, collection, setDoc } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
 import { formatarData } from './regras/datas.js';
-import { montarExercicioEditado, removerExercicio, lerNumeroDeSeries, redimensionarSeries, filtrarExercicios } from './regras/treino.js';
+import { montarExercicioEditado, removerExercicio, validarExercicios, lerNumeroDeSeries, redimensionarSeries, filtrarExercicios } from './regras/treino.js';
 import { montarExerciciosFavoritos } from './regras/favoritos.js';
 
 async function main() {
@@ -74,7 +74,7 @@ async function main() {
             return; // Interrompe a execução se os dados essenciais não puderem ser carregados
         }
 
-        workoutData.performedExercises.forEach((exercise, exerciseIndex) => {
+        workoutData.performedExercises.forEach((exercise) => {
             let setsHtmlView = '';
             exercise.sets.forEach((set, index) => {
                 setsHtmlView += `
@@ -136,6 +136,14 @@ async function main() {
             
             // << LÓGICA PARA DELETAR O EXERCÍCIO (semelhante à sua) >>
             btnDelete.addEventListener('click', async () => {
+                // Um treino não pode ficar sem exercícios
+                if (workoutData.performedExercises.length === 1) {
+                    if (confirm(`"${exercise.titulo}" é o último exercício deste treino. Deseja deletar o treino inteiro?`)) {
+                        await deletarTreino(user, workoutId);
+                    }
+                    return;
+                }
+
                 const confirmDelete = confirm(`Você tem certeza que deseja deletar o exercício "${exercise.titulo}"?`);
                 if (confirmDelete) {
                     const updatedExercises = removerExercicio(workoutData.performedExercises, exercise);
@@ -239,25 +247,29 @@ async function main() {
                 const weightInputs = cardEdit.querySelectorAll('.weight-input');
                 const repsInputs = cardEdit.querySelectorAll('.reps-input');
 
-                // 1. Montar o novo objeto de exercício com os dados do formulário
-                const updatedExerciseData = montarExercicioEditado(
-                    exercise,
-                    titleInput.value,
-                    Array.from(weightInputs, (weightInput, i) => ({
-                        carga: weightInput.value,
-                        reps: repsInputs[i].value
-                    }))
-                );
+                const series = Array.from(weightInputs, (weightInput, i) => ({
+                    carga: weightInput.value,
+                    reps: repsInputs[i].value
+                }));
+                // A posição atual: ela muda quando outro exercício é deletado
+                const indice = workoutData.performedExercises.indexOf(exercise);
 
-                // 2. Atualizar o array de exercícios local
-                // Usamos o 'exerciseIndex' do forEach para saber qual item substituir
-                workoutData.performedExercises[exerciseIndex] = updatedExerciseData;
+                // 1. Conferir os dados do formulário
+                const erro = validarExercicios([{ titulo: titleInput.value, series }], indice + 1);
+                if (erro) {
+                    alert(erro);
+                    return;
+                }
+
+                // 2. Montar a nova lista, trocando só o exercício editado
+                const exercicios = [...workoutData.performedExercises];
+                exercicios[indice] = montarExercicioEditado(exercise, titleInput.value, series, indice + 1);
 
                 // 3. Enviar a atualização para o Firestore
                 const workoutDocRef = doc(db, "usuarios", user.uid, "workouts", workoutId);
                 try {
                     await updateDoc(workoutDocRef, {
-                        performedExercises: workoutData.performedExercises
+                        performedExercises: exercicios
                     });
                     alert("Exercício atualizado com sucesso!");
                     
@@ -268,8 +280,6 @@ async function main() {
                 } catch (error) {
                     console.error("Erro ao salvar alterações:", error);
                     alert("Ocorreu um erro ao salvar as alterações.");
-                    // Reverter a mudança local em caso de erro
-                    workoutData.performedExercises[exerciseIndex] = exercise;
                 }
             });
         });
@@ -312,18 +322,19 @@ async function main() {
         
         workoutActionsContainer.querySelector('#btnDeleteWorkout').addEventListener('click', async () => {
             const confirmDelete = confirm("Você tem certeza que deseja deletar este treino permanentemente?");
-            if (confirmDelete) {
-                try {
-                    const workoutDocRef = doc(db, "usuarios", user.uid, "workouts", workoutId);
-                    await deleteDoc(workoutDocRef);
-                    alert("Treino deletado com sucesso!");
-                    window.location.href = "historico.html";
-                } catch (error) {
-                    console.error("Erro ao deletar treino:", error);
-                    alert("Ocorreu um erro ao tentar deletar o treino.");
-                }
-            }
+            if (confirmDelete) await deletarTreino(user, workoutId);
         });
+    }
+
+    async function deletarTreino(user, workoutId) {
+        try {
+            await deleteDoc(doc(db, "usuarios", user.uid, "workouts", workoutId));
+            alert("Treino deletado com sucesso!");
+            window.location.href = "historico.html";
+        } catch (error) {
+            console.error("Erro ao deletar treino:", error);
+            alert("Ocorreu um erro ao tentar deletar o treino.");
+        }
     }
 }
 
