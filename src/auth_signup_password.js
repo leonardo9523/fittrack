@@ -1,6 +1,6 @@
 import { auth, db } from './firebase-config.js'; 
-import { createUserWithEmailAndPassword, deleteUser, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
-import { setDoc, doc } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
+import { createUserWithEmailAndPassword, deleteUser, onAuthStateChanged } from "firebase/auth";
+import { setDoc, doc } from "firebase/firestore";
 import { validarCadastro, mensagemErroCadastro } from './regras/conta.js';
 
 

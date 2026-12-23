@@ -1,5 +1,5 @@
 import { auth } from './firebase-config.js';
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
+import { onAuthStateChanged } from "firebase/auth";
 import { agendarDia, carregarAgenda, carregarFavoritos, definirFolga, desmarcarFeito, liberarDia, marcarFeito, salvarRotina, voltarParaRotina } from './agenda_dados.js';
 import { chaveDoDia, dataDaChave, descreverResumo, limitesDoMes, montarMes, montarRotina, resumirMes, rotinaEmVigor, validarAgendamento, validarPeriodoDeFolga } from './regras/agenda.js';
 

@@ -1,5 +1,5 @@
-import { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, EmailAuthProvider, updatePassword } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
-import { collection, doc, deleteDoc, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
+import { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, EmailAuthProvider, updatePassword } from "firebase/auth";
+import { collection, doc, deleteDoc, getDocs, writeBatch } from "firebase/firestore";
 import { db, auth } from './firebase-config.js'; 
 import { validarNovaSenha, mensagemErroExclusao, mensagemErroTrocaSenha } from './regras/conta.js';
 

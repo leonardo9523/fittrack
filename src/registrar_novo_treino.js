@@ -1,6 +1,6 @@
-import { doc, getDocs, query, collection, orderBy, limit, getDoc } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
+import { doc, getDocs, query, collection, orderBy, limit, getDoc } from "firebase/firestore";
 import { auth, db } from './firebase-config.js'; 
-import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { formatarData } from './regras/datas.js';
 import { carregarAgenda, carregarFavoritos } from './agenda_dados.js';
 import { chaveDoDia, dataDaChave, DIAS_DO_PROXIMO, montarDia, proximoTreino, somarDias } from './regras/agenda.js';

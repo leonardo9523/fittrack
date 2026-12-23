@@ -51,7 +51,7 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 
 - As regras puras (datas, agenda, montagem de treinos e favoritos, validação de senha, mensagens de erro) ficam em `src/regras/`. Esses módulos não acessam DOM nem Firebase: recebem e devolvem valores. As páginas leem a tela, chamam as regras e gravam. `src/favoritos.js` reúne a conferência de favoritos usada pelo registro e pelo detalhe, e `src/agenda_dados.js` reúne as leituras e gravações da agenda.
 - Os gráficos são SVG próprio (`src/grafico.js`), sem biblioteca. Cada um repete os valores em uma tabela, que é o que os testes conferem.
-- O SDK do Firebase é importado da CDN (gstatic), não do pacote npm. Bootstrap e o datepicker (Tempus Dominus) também vêm de CDN, então os testes precisam de internet.
+- Nada vem de CDN: Firebase, Bootstrap, calendário (Tempus Dominus), ícones e fontes são pacotes npm com versão fixa e vão junto no build, porque o app do celular precisa abrir sem internet. O `style.css` importa o Bootstrap e as fontes; `menu.js` traz do Bootstrap só o botão do menu, e `calendario.js` e `calendario.css` são só do registro. Outro componente interativo do Bootstrap precisa ser importado em `menu.js`.
 - `global.js` cuida do e-mail no menu, do logout e do redirecionamento sem login, mas `registrar_novo_treino.html` não o carrega: `registrar_novo_treino.js` faz o mesmo por conta própria.
 
 ### Dados no Firestore

@@ -1,6 +1,6 @@
-import { getDocs, query, collection, orderBy } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
+import { getDocs, query, collection, orderBy } from "firebase/firestore";
 import { auth, db } from './firebase-config.js'; 
-import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { formatarData } from './regras/datas.js';
 import { contarSeries } from './regras/treino.js';
 

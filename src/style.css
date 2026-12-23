@@ -1,3 +1,15 @@
+@import "bootstrap/dist/css/bootstrap.min.css";
+@import "@fontsource-variable/ancizar-sans";
+
+/* O nome do ícone só vira desenho com a fonte: "block" evita mostrar o texto enquanto ela carrega */
+@font-face {
+  font-family: "Material Symbols Outlined";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("@fontsource/material-symbols-outlined/files/material-symbols-outlined-latin-400-normal.woff2") format("woff2");
+}
+
 html, body {
   height: 100%;
   margin: 0;
@@ -24,18 +36,30 @@ body > .container {
 }
 
 .login-title {
-  font-family: "Ancizar Sans", sans-serif;
+  font-family: "Ancizar Sans Variable", sans-serif;
   font-optical-sizing: auto;
   font-style: normal;
 }
 
 .dashboard-title {
-  font-family: "Ancizar Sans", sans-serif;
+  font-family: "Ancizar Sans Variable", sans-serif;
   font-optical-sizing: auto;
   font-style: normal;
 }
 
 .material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
   font-variation-settings:
     'FILL' 0,
     'wght' 400,

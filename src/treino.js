@@ -1,6 +1,6 @@
 import { db, auth } from './firebase-config.js';
-import { doc, getDoc, getDocs, updateDoc, query, collection, setDoc } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
+import { doc, getDoc, getDocs, updateDoc, query, collection, setDoc } from "firebase/firestore";
+import { onAuthStateChanged } from "firebase/auth";
 import { formatarData } from './regras/datas.js';
 import { montarExercicioEditado, removerExercicio, validarExercicios, lerNumeroDeSeries, redimensionarSeries, filtrarExercicios } from './regras/treino.js';
 import { montarExerciciosFavoritos } from './regras/favoritos.js';

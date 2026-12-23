@@ -1,6 +1,6 @@
 import { auth, db } from './firebase-config.js';
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
-import { collection, getDocs, orderBy, query } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
+import { onAuthStateChanged } from "firebase/auth";
+import { collection, getDocs, orderBy, query } from "firebase/firestore";
 import { carregarAjustes } from './agenda_dados.js';
 import { criarGraficoDeBarras, criarGraficoDeLinha } from './grafico.js';
 import { chaveDoDia, dataDaChave, descreverResumo, montarMes, resumirMes } from './regras/agenda.js';
