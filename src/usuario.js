@@ -1,6 +1,7 @@
 import { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, EmailAuthProvider, updatePassword } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
 import { doc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
 import { db, auth } from './firebase-config.js'; 
+import { validarNovaSenha, mensagemErroExclusao, mensagemErroTrocaSenha } from './regras/conta.js';
 
 const userEmail = document.getElementById("lblUserEmail");
 const emailUserPage = document.getElementById("lblEmailUserPage");
@@ -41,13 +42,7 @@ btnDeleteUser.addEventListener("click", async () => {
         window.location.href = "index.html";
       } catch (error) {
         console.error("Erro no processo de deleção:", error);
-        if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-          alert("Senha incorreta. A conta não foi deletada.");
-        } else if (error.code === 'auth/requires-recent-login') {
-          alert("Sessão expirada. Por favor, faça login novamente e tente excluir a conta imediatamente.");
-        } else {
-          alert(`Ocorreu um erro ao deletar a conta: ${error.message}`);
-        }
+        alert(mensagemErroExclusao(error));
       }
     }
 });
@@ -66,23 +61,9 @@ btnEditPassword.addEventListener("click", () => {
   const inputCurrentPassword = document.getElementById("txtPasswordCurrent");
 
     btnSaveUpdatePassword.addEventListener("click", async () => {
-    if (inputUpdatePassword.value !== inputConfirmUpdatePassword.value) {
-      alert("As senhas não coincidem. Por favor, tente novamente.");
-      return;
-    }
-
-    if (inputUpdatePassword.value.length < 6) {
-      alert("A senha deve ter pelo menos 6 caracteres.");
-      return;
-    }
-
-    if (inputUpdatePassword.value === "") {
-      alert("A senha não pode ser vazia.");
-      return;
-    }
-    
-    if (inputCurrentPassword.value === "") {
-      alert("Por favor, insira sua senha atual para confirmar a alteração.");
+    const erro = validarNovaSenha(inputUpdatePassword.value, inputConfirmUpdatePassword.value, inputCurrentPassword.value);
+    if (erro) {
+      alert(erro);
       return;
     }
 
@@ -105,13 +86,7 @@ btnEditPassword.addEventListener("click", () => {
         });
       }).catch((error) => {
         console.error("Erro no processo de atualização de senha:", error);
-        if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-          alert("Senha incorreta. A sua senha atual está incorreta.");
-        } else if (error.code === 'auth/requires-recent-login') {
-          alert("Sessão expirada. Por favor, faça login novamente e tente excluir a conta imediatamente.");
-        } else {
-          alert(`Ocorreu um erro ao deletar a conta: ${error.message}`);
-        }
+        alert(mensagemErroTrocaSenha(error));
       });
   });
 });

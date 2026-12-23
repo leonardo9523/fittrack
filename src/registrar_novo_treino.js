@@ -1,6 +1,7 @@
 import { doc, getDocs, query, collection, orderBy, limit, getDoc } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
 import { auth, db } from './firebase-config.js'; 
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
+import { formatarData } from './regras/datas.js';
 
 async function main() {
     const userEmailLabel = document.getElementById("lblUserEmail");
@@ -59,10 +60,7 @@ async function main() {
         console.log("Workout display:", doc.data());
         // Adiciona um título geral para o treino com a data formatada
         let workoutDate = doc.data().date.toDate(); // Converte Timestamp do Firestore para Date do JS
-        let formattedDate = workoutDate.toLocaleString('pt-BR', {
-            dateStyle: 'long',
-            timeStyle: 'short'
-        });
+        let formattedDate = formatarData(workoutDate, 'long');
         const card = document.createElement('div');
         card.className = 'col-sm';
         card.innerHTML = `

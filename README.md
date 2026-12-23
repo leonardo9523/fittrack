@@ -13,6 +13,7 @@ FitTrack é uma aplicação web para acompanhar treinos, registrar exercícios, 
 - Firebase Authentication
 - Firebase Firestore
 - Bootstrap
+- Vitest (testes unitários)
 - Cypress (testes end-to-end)
 
 ## Funcionalidades
@@ -53,10 +54,13 @@ FitTrack é uma aplicação web para acompanhar treinos, registrar exercícios, 
 │   ├── global.js
 │   ├── historico.js
 │   ├── registrar_novo_treino.js
+│   ├── regras/
 │   ├── rotina_treino.js
 │   ├── style.css
 │   ├── treino.js
 │   └── usuario.js
+├── tests/
+│   └── unit/
 ├── treino.html
 ├── usuario.html
 ├── vite.config.js
@@ -127,6 +131,12 @@ npm run preview
 ```
 
 ## Testes
+
+Para executar os testes unitários (não precisam de emuladores):
+
+```bash
+npm run test:unit
+```
 
 Para executar testes end-to-end com Cypress:
 

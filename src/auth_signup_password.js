@@ -1,6 +1,7 @@
 import { auth, db } from './firebase-config.js'; 
 import { createUserWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
 import { setDoc, doc } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
+import { validarCadastro, mensagemErroCadastro } from './regras/conta.js';
 
 
 const form = document.querySelector("form");
@@ -33,13 +34,9 @@ form.addEventListener("submit", async (e) => {
 
   messageElement.textContent = ""; 
 
-  if (password !== confirm) {
-    messageElement.textContent = "Erro: As senhas não coincidem!";
-    return;
-  }
-
-  if (password.length < 6) {
-    messageElement.textContent = "Erro: A senha deve ter no mínimo 6 caracteres.";
+  const erro = validarCadastro(password, confirm);
+  if (erro) {
+    messageElement.textContent = erro;
     return;
   }
 
@@ -53,11 +50,6 @@ form.addEventListener("submit", async (e) => {
     window.location.href = "registrar_novo_treino.html";
   } catch (error) {
       console.error("Erro ao cadastrar:", error.code, error.message);
-      if (error.code === 'auth/email-already-in-use') {
-          messageElement.textContent = "Erro: Este e-mail já está em uso.";
-      } else if (error.code === 'auth/invalid-email') {
-          messageElement.textContent = "Erro: O e-mail fornecido não é válido.";
-      } else {
-          messageElement.textContent = "Ocorreu um erro inesperado. Tente novamente.";
-      }  }
+      messageElement.textContent = mensagemErroCadastro(error);
+  }
 });

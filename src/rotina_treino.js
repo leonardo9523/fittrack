@@ -1,6 +1,9 @@
 import { db, auth } from './firebase-config.js';
 import { collection, getDocs, query, doc, setDoc, Timestamp, getDoc, deleteDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
+import { parseCustomDate, generateWorkoutId } from './regras/datas.js';
+import { montarExercicios, lerNumeroDeSeries, filtrarExercicios } from './regras/treino.js';
+import { montarExerciciosFavoritos } from './regras/favoritos.js';
 
 
 // Função principal assíncrona para organizar o código
@@ -148,11 +151,9 @@ async function main() {
 
         // Lógica do Autocomplete
         input.addEventListener("input", () => {
-            const value = input.value.toLowerCase();
             list.innerHTML = "";
-            if (!value) return;
 
-            const filtered = exercises.filter(ex => ex.toLowerCase().includes(value));
+            const filtered = filtrarExercicios(exercises, input.value);
             filtered.forEach(ex => {
                 const li = document.createElement("li");
                 li.className = "list-group-item bg-dark text-light border-secondary";
@@ -167,9 +168,9 @@ async function main() {
         
         // Lógica para gerar inputs de séries
         numSeriesInput.addEventListener('input', () => {
-            const num = parseInt(numSeriesInput.value);
+            const num = lerNumeroDeSeries(numSeriesInput.value);
             seriesInputsContainer.innerHTML = '';
-            if (isNaN(num) || num < 1 || num > 10) return;
+            if (num === null) return;
 
             seriesInputsContainer.innerHTML += `
                 <div class="row g-2 mb-2 align-items-center">
@@ -280,12 +281,6 @@ async function main() {
         }
     });
 
-    function generateWorkoutId(dateStr) {
-        if (!dateStr) return null;
-        return dateStr.replace(/\D/g, '');
-    }
-        
-
     const btnSave = document.getElementById("btnSave");
     const btnCancel = document.getElementById("btnCancel");
     const txtDate = document.getElementById("textDate");
@@ -296,17 +291,6 @@ async function main() {
             window.location.href = "registrar_novo_treino.html";
         }
     });
-
-    function parseCustomDate(dateString) {
-        // O formato esperado é "dd/MM/yyyy HH:mm"
-        const [datePart, timePart] = dateString.split(' ');
-        const [day, month, year] = datePart.split('/');
-        const [hours, minutes] = timePart.split(':');
-
-        // Retorna um objeto Date válido.
-        // Lembre-se que os meses em JavaScript são baseados em zero (0 = Janeiro, 1 = Fevereiro, etc.)
-        return new Date(year, month - 1, day, hours, minutes);
-    }
 
     btnSave.addEventListener("click", async () => {
 
@@ -336,35 +320,17 @@ async function main() {
             const firestoreTimestamp = Timestamp.fromDate(jsDate);
 
             const workoutId = generateWorkoutId(txtDate.value);
-            const rotina = [];
-            let orderCounter = 0;
-
-            blocos.forEach(bloco => {
-                const titulo = bloco.querySelector('.exercise-input').value;
-                const sets = [];
-                // Seleciona todos os inputs de peso e repetições dentro do bloco do exercício
+            const rotina = montarExercicios(Array.from(blocos, bloco => {
                 const weightInputs = bloco.querySelectorAll('.weight-input');
                 const repsInputs = bloco.querySelectorAll('.reps-input');
-
-                // Itera sobre os inputs para obter os valores de cada série
-                for (let i = 0; i < weightInputs.length; i++) {
-                    const weight = parseFloat(weightInputs[i].value) || 0;
-                    const reps = parseInt(repsInputs[i].value) || 0;
-
-                    // Adiciona a série apenas se o número de repetições for maior que 0
-                    if (reps > 0) {
-                        sets.push({ weight, reps });
-                        console.log(`Série ${i + 1} adicionada:`, sets[sets.length - 1]);
-                    }
-                }
-                
-                console.log("Exercício:", titulo, "Séries:", sets);
-                if (sets.length > 0) {
-                    orderCounter++;
-                    console.log(orderCounter, titulo, sets);
-                    rotina.push({ order: parseInt(orderCounter), titulo: titulo, sets: sets });
-                }
-            });
+                return {
+                    titulo: bloco.querySelector('.exercise-input').value,
+                    series: Array.from(weightInputs, (weightInput, i) => ({
+                        carga: weightInput.value,
+                        reps: repsInputs[i].value
+                    }))
+                };
+            }));
 
             if (rotina.length === 0) {
                 alert('Nenhum exercício válido foi adicionado. Verifique os campos e tente novamente.');
@@ -386,13 +352,7 @@ async function main() {
             console.log("Rotina salva:", rotina);
             
             if ((title && switchEditFavorite.checked) || switchFavorite.checked) {
-                const favoriteExercises = [];
-                rotina.forEach(exercise => {
-                    favoriteExercises.push({
-                        titulo: exercise.titulo,
-                        order: exercise.order
-                    });
-                });
+                const favoriteExercises = montarExerciciosFavoritos(rotina);
 
                 if (title && switchEditFavorite.checked) {
                     const workoutDocRef = doc(db, "usuarios", currentUser.uid, "favoriteWorkouts", title);

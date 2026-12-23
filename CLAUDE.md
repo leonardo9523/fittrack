@@ -1,10 +1,10 @@
 # FitTrack
 
-Registro de sessões de treino. HTML + JavaScript puro (sem framework), Vite, Firebase Auth/Firestore e testes E2E com Cypress 13. Textos, commits e nomes de testes são em português.
+Registro de sessões de treino. HTML + JavaScript puro (sem framework), Vite, Firebase Auth/Firestore, testes unitários com Vitest 4 e testes E2E com Cypress 13. Textos, commits e nomes de testes são em português.
 
 ## Regra principal de trabalho
 
-O foco atual é **ampliar os testes E2E**. Ao escrever testes:
+O foco atual é **ampliar os testes** antes de corrigir os bugs do app. Ao escrever testes:
 
 - **Nunca altere o código do app** (`src/`, `*.html`) para fazer um teste passar. Quem corrige o app é o autor.
 - O teste deve validar a **regra de negócio** descrita abaixo, não o comportamento atual quando os dois divergem.
@@ -12,7 +12,12 @@ O foco atual é **ampliar os testes E2E**. Ao escrever testes:
 
 ## Comandos
 
-Os testes precisam de emuladores e Vite rodando, cada um em seu terminal:
+```bash
+npm run test:unit         # unitários, menos de 1 s, sem emuladores
+npm run test:unit:watch   # reexecuta ao salvar
+```
+
+Os testes E2E precisam de emuladores e Vite rodando, cada um em seu terminal:
 
 ```bash
 firebase emulators:start --only auth,firestore   # Auth 9099, Firestore 8080 (requer Java 21)
@@ -26,7 +31,7 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 - Não execute specs em paralelo contra os mesmos emuladores: a limpeza de um apaga os dados do outro.
 - No Windows, `firebase emulators:exec` usa `cmd.exe`; `&` não coloca processos em segundo plano.
 - No Chrome 159, o Cypress 13.17 quebra ao passar de um arquivo para outro (`Error: * is not a valid URL`). Rode a suíte completa no Electron (padrão) ou, no Chrome, um arquivo por vez com `--spec`.
-- Não há lint nem testes unitários.
+- Não há lint.
 
 ## Arquitetura
 
@@ -43,6 +48,7 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 | `usuario.html` | `usuario.js` | Alterar senha e deletar conta |
 | `dashboard.html` | `dashboard.js` | Inacabada, com dados fixos. **Fora do escopo de testes** |
 
+- As regras puras (datas, montagem de treinos e favoritos, validação de senha, mensagens de erro) ficam em `src/regras/`. Esses módulos não acessam DOM nem Firebase: recebem e devolvem valores. As páginas leem a tela, chamam as regras e gravam.
 - O SDK do Firebase é importado da CDN (gstatic), não do pacote npm. Bootstrap e o datepicker (Tempus Dominus) também vêm de CDN, então os testes precisam de internet.
 - `global.js` cuida do e-mail no menu, do logout e do redirecionamento sem login, mas nem todas as páginas o carregam.
 
@@ -77,7 +83,7 @@ usuarios/{uid}/favoriteWorkouts/{título}   { title, exercises: [{ order, titulo
 
 ## Divergências conhecidas no app
 
-Ao corrigir um item, reative o teste (`it.skip` → `it`) e remova o item da lista.
+Ao corrigir um item, reative os testes E2E e unitários (`it.skip` → `it`), transforme o `it.todo` correspondente em teste, se houver, e remova o item da lista.
 
 **Comprovadas por teste (`it.skip`)**
 
@@ -89,6 +95,8 @@ Ao corrigir um item, reative o teste (`it.skip` → `it`) e remova o item da lis
 - Exercício com nome vazio é salvo se o usuário não clicar em "Confirmar Exercício", e também na edição.
 - Deletar um exercício remove todos os que têm o mesmo nome no treino.
 - "Sair" não funciona em `treino.html` (sem listener).
+- Editar um exercício remove o campo `order` (unitário); por leitura do código, favoritar esse treino depois falha.
+- Na troca de senha, os erros de sessão expirada e genérico falam em excluir a conta (unitário).
 
 **Identificadas só pela leitura do código, ainda sem teste**
 
@@ -96,13 +104,21 @@ Ao corrigir um item, reative o teste (`it.skip` → `it`) e remova o item da lis
 - O 6º favorito é criado, mas a tela inicial só lista 5.
 - Favorito com título repetido é substituído sem confirmação.
 - Marcar "Salvar como favorito" sem título: o treino é salvo, mas o favorito falha com erro genérico.
-- Editar um exercício remove o campo `order`; favoritar esse treino depois falha.
 - Histórico vazio mostra "Ocorreu um erro ao carregar o treino." (`workoutId` não definido em `historico.js`).
 - Deletar a conta deixa `workouts` e `favoriteWorkouts` órfãos.
 - Senha atual errada na troca de senha não mostra mensagem (reautenticação fora do tratamento de erro).
 - Em `rotina_treino.html`, os botões não respondem até o catálogo `Exercicios` terminar de carregar, sem nenhuma indicação na tela.
 
 ## Convenções de teste
+
+**Unitários** (`tests/unit/`, um arquivo por módulo de `src/regras/`)
+
+- Regra pura vai em teste unitário; fluxo de tela, navegação e gravação vão em E2E.
+- Lógica nova que não dependa de DOM ou Firebase deve nascer em `src/regras/`, com teste.
+- Use `it.skip` quando a função existe e está errada, e `it.todo` quando a regra ainda não tem código.
+- Monte datas com `new Date(ano, mes, dia, hora, minuto)`, no fuso local: o CI roda em UTC.
+
+**E2E** (`cypress/e2e/`)
 
 - **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro) e `treino_detalhe` (detalhe e edição). A criar: `favoritos`, `historico` e `usuario`.
 - Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.

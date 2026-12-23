@@ -1,6 +1,9 @@
 import { db, auth } from './firebase-config.js';
 import { doc, getDoc, getDocs, deleteDoc, updateDoc, query, collection, setDoc } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
+import { formatarData } from './regras/datas.js';
+import { montarExercicioEditado, removerExercicio, lerNumeroDeSeries, redimensionarSeries, filtrarExercicios } from './regras/treino.js';
+import { montarExerciciosFavoritos } from './regras/favoritos.js';
 
 async function main() {
     //TODO: Dar oopção de salvar como treino favorito
@@ -50,10 +53,7 @@ async function main() {
         mainContainer.innerHTML = ''; 
 
         const workoutDate = workoutData.date.toDate();
-        const formattedDate = workoutDate.toLocaleString('pt-BR', {
-            dateStyle: 'long',
-            timeStyle: 'short'
-        });
+        const formattedDate = formatarData(workoutDate, 'long');
         
         const pageTitle = document.createElement('h1');
         pageTitle.className = 'dashboard-title text-light mt-4';
@@ -138,7 +138,7 @@ async function main() {
             btnDelete.addEventListener('click', async () => {
                 const confirmDelete = confirm(`Você tem certeza que deseja deletar o exercício "${exercise.titulo}"?`);
                 if (confirmDelete) {
-                    const updatedExercises = workoutData.performedExercises.filter(ex => ex.titulo !== exercise.titulo);
+                    const updatedExercises = removerExercicio(workoutData.performedExercises, exercise);
                     const workoutDocRef = doc(db, "usuarios", user.uid, "workouts", workoutId);
                     try {
                         await updateDoc(workoutDocRef, { performedExercises: updatedExercises });
@@ -182,11 +182,9 @@ async function main() {
 
                 // << LÓGICA DO AUTOCOMPLETE (adaptada para este card) >>
                 titleInput.addEventListener("input", () => {
-                    const value = titleInput.value.toLowerCase();
                     autocompleteList.innerHTML = "";
-                    if (!value) return;
 
-                    const filtered = exercises.filter(ex => ex.toLowerCase().includes(value));
+                    const filtered = filtrarExercicios(exercises, titleInput.value);
                     filtered.forEach(ex => {
                         const li = document.createElement("li");
                         li.className = "list-group-item list-group-item-action bg-dark text-light border-secondary";
@@ -202,8 +200,8 @@ async function main() {
 
                 // << LÓGICA PARA GERAR INPUTS DE SÉRIES (adaptada para este card) >>
                 numSeriesInput.addEventListener('input', () => {
-                    const num = parseInt(numSeriesInput.value) || 0;
-                    if (num < 1 || num > 10) {
+                    const num = lerNumeroDeSeries(numSeriesInput.value);
+                    if (num === null) {
                         seriesInputsContainer.innerHTML = '';
                         return;
                     }
@@ -211,18 +209,13 @@ async function main() {
                     // Pega os valores atuais para não perdê-los ao adicionar/remover séries
                     const currentWeightInputs = seriesInputsContainer.querySelectorAll('.weight-input');
                     const currentRepsInputs = seriesInputsContainer.querySelectorAll('.reps-input');
-                    const currentSets = [];
-                    for (let i = 0; i < currentWeightInputs.length; i++) {
-                        currentSets.push({
-                            weight: currentWeightInputs[i].value || 0,
-                            reps: currentRepsInputs[i].value || 0
-                        });
-                    }
+                    const currentSets = Array.from(currentWeightInputs, (weightInput, i) => ({
+                        weight: weightInput.value,
+                        reps: currentRepsInputs[i].value
+                    }));
 
                     seriesInputsContainer.innerHTML = '';
-                    for (let i = 0; i < num; i++) {
-                        const weight = currentSets[i] ? currentSets[i].weight : '';
-                        const reps = currentSets[i] ? currentSets[i].reps : '';
+                    redimensionarSeries(currentSets, num).forEach(({ weight, reps }, i) => {
                         seriesInputsContainer.innerHTML += `
                             <div class="row g-2 mb-2 align-items-center">
                                 <div class="col-auto"><label class="form-label text-light m-0">Série ${i + 1}:</label></div>
@@ -230,7 +223,7 @@ async function main() {
                                 <div class="col"><input type="number" class="form-control bg-secondary text-light reps-input" placeholder="Reps" value="${reps}"></div>
                             </div>
                         `;
-                    }
+                    });
                 });
             });
 
@@ -247,18 +240,14 @@ async function main() {
                 const repsInputs = cardEdit.querySelectorAll('.reps-input');
 
                 // 1. Montar o novo objeto de exercício com os dados do formulário
-                const newSets = [];
-                for(let i = 0; i < weightInputs.length; i++){
-                    newSets.push({
-                        weight: parseFloat(weightInputs[i].value) || 0,
-                        reps: parseInt(repsInputs[i].value) || 0
-                    });
-                }
-                
-                const updatedExerciseData = {
-                    titulo: titleInput.value,
-                    sets: newSets
-                };
+                const updatedExerciseData = montarExercicioEditado(
+                    exercise,
+                    titleInput.value,
+                    Array.from(weightInputs, (weightInput, i) => ({
+                        carga: weightInput.value,
+                        reps: repsInputs[i].value
+                    }))
+                );
 
                 // 2. Atualizar o array de exercícios local
                 // Usamos o 'exerciseIndex' do forEach para saber qual item substituir
@@ -307,13 +296,7 @@ async function main() {
             if (confirmFavorite) {
                 try {
                     const workoutDocRef = doc(db, "usuarios", user.uid, "favoriteWorkouts", confirmFavorite);
-                    let favoriteExercises = [];
-                    workoutData.performedExercises.forEach((exercise) => {
-                        favoriteExercises.push({
-                            titulo: exercise.titulo,
-                            order: exercise.order
-                        });
-                    });
+                    const favoriteExercises = montarExerciciosFavoritos(workoutData.performedExercises);
                     const favoriteWorkoutDataTreino = {
                         title: confirmFavorite,
                         exercises: favoriteExercises

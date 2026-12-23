@@ -1,6 +1,8 @@
 import { getDocs, query, collection, orderBy } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
 import { auth, db } from './firebase-config.js'; 
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
+import { formatarData } from './regras/datas.js';
+import { contarSeries } from './regras/treino.js';
 
 async function main() {
     const userEmailLabel = document.getElementById("lblUserEmail");
@@ -45,17 +47,10 @@ async function main() {
             const totalDeExercicios = doc.data().performedExercises.length;
             console.log(`Total de Exercícios: ${totalDeExercicios}`);
 
-            let totalDeSeries = 0;
-
-            doc.data().performedExercises.forEach(exercicio => {
-                totalDeSeries += exercicio.sets.length;
-            });
+            const totalDeSeries = contarSeries(doc.data().performedExercises);
 
             const workoutDate = doc.data().date.toDate(); // Converte Timestamp do Firestore para Date do JS
-            const formattedDate = workoutDate.toLocaleString('pt-BR', {
-                dateStyle: 'short',
-                timeStyle: 'short'
-            });
+            const formattedDate = formatarData(workoutDate, 'short');
 
             console.log(`Total de Séries: ${totalDeSeries}`);
             const card = document.createElement('div');
