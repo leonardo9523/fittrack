@@ -101,8 +101,7 @@ describe('Detalhe do treino', () => {
     lerTreinos().then(([treino]) => { expect(treino.performedExercises).to.have.length(1) })
   })
 
-  // BUG (treino.html): a página não carrega global.js e treino.js não trata o clique em "Sair"
-  it.skip('"Sair" na tela do treino encerra a sessão', () => {
+  it('"Sair" na tela do treino encerra a sessão', () => {
     abrirTreino([supino])
     cy.contains('a', 'Sair').click()
     cy.location('pathname').should('eq', '/index.html')

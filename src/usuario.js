@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, EmailAuthProvider, updatePassword } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
-import { doc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
+import { collection, doc, deleteDoc, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
 import { db, auth } from './firebase-config.js'; 
 import { validarNovaSenha, mensagemErroExclusao, mensagemErroTrocaSenha } from './regras/conta.js';
 
@@ -22,6 +22,18 @@ onAuthStateChanged(auth, (user) => {
   }
 });
 
+const LIMITE_DO_LOTE = 500; // Máximo de operações por lote no Firestore
+
+// O Firestore não apaga as subcoleções junto com o documento
+async function apagarColecao(...caminho) {
+  const { docs } = await getDocs(collection(db, ...caminho));
+  for (let i = 0; i < docs.length; i += LIMITE_DO_LOTE) {
+    const lote = writeBatch(db);
+    docs.slice(i, i + LIMITE_DO_LOTE).forEach((documento) => lote.delete(documento.ref));
+    await lote.commit();
+  }
+}
+
 const btnDeleteUser = document.getElementById("btnDeleteUser");
 
 btnDeleteUser.addEventListener("click", async () => {
@@ -36,6 +48,9 @@ btnDeleteUser.addEventListener("click", async () => {
       try {
         const credential = EmailAuthProvider.credential(user.email, password);
         await reauthenticateWithCredential(user, credential);
+        // O login é o último: sem ele, as regras de segurança não deixam apagar o resto
+        await apagarColecao("usuarios", user.uid, "workouts");
+        await apagarColecao("usuarios", user.uid, "favoriteWorkouts");
         await deleteDoc(doc(db, "usuarios", user.uid));
         await deleteUser(user);
         alert("Conta deletada com sucesso.");
@@ -52,41 +67,39 @@ const divUpdatePassword = document.getElementById("divUpdatePassword");
 const txtEmailUpdatePassword = document.getElementById("txtEmailUpdatePassword");
 txtEmailUpdatePassword.value = auth.currentUser ? auth.currentUser.email : "";
 
+const btnSaveUpdatePassword = document.getElementById("btnSaveUpdatePassword");
+const inputUpdatePassword = document.getElementById("txtPasswordUpdate");
+const inputConfirmUpdatePassword = document.getElementById("txtPasswordUpdateConfirmation");
+const inputCurrentPassword = document.getElementById("txtPasswordCurrent");
+
 btnEditPassword.addEventListener("click", () => {
   divUpdatePassword.hidden = false;
-  
-  const btnSaveUpdatePassword = document.getElementById("btnSaveUpdatePassword");
-  const inputUpdatePassword = document.getElementById("txtPasswordUpdate");
-  const inputConfirmUpdatePassword = document.getElementById("txtPasswordUpdateConfirmation");
-  const inputCurrentPassword = document.getElementById("txtPasswordCurrent");
+});
 
-    btnSaveUpdatePassword.addEventListener("click", async () => {
-    const erro = validarNovaSenha(inputUpdatePassword.value, inputConfirmUpdatePassword.value, inputCurrentPassword.value);
-    if (erro) {
-      alert(erro);
-      return;
-    }
+btnSaveUpdatePassword.addEventListener("click", async () => {
+  const erro = validarNovaSenha(inputUpdatePassword.value, inputConfirmUpdatePassword.value, inputCurrentPassword.value);
+  if (erro) {
+    alert(erro);
+    return;
+  }
 
+  try {
     const user = auth.currentUser;
     const credential = EmailAuthProvider.credential(user.email, inputCurrentPassword.value);
     await reauthenticateWithCredential(user, credential);
+    await updatePassword(user, inputUpdatePassword.value);
+  } catch (error) {
+    console.error("Erro no processo de atualização de senha:", error);
+    alert(mensagemErroTrocaSenha(error));
+    return;
+  }
 
-    const newPassword = inputUpdatePassword.value;
-      updatePassword(user, newPassword).then(() => {
-        console.log("Senha atualizada com sucesso.");
-        alert("Senha atualizada com sucesso. Você será deslogado para aplicar as mudanças.");
-        signOut(auth).then(() => {
-            // Logout bem-sucedido.
-            console.log("Usuário deslogado com sucesso.");
-            // O onAuthStateChanged vai detectar a mudança e redirecionar automaticamente.
-        }).catch((error) => { 
-            // Ocorreu um erro no logout.
-            console.error("Erro ao fazer logout:", error);
-            alert("Erro ao tentar sair.");
-        });
-      }).catch((error) => {
-        console.error("Erro no processo de atualização de senha:", error);
-        alert(mensagemErroTrocaSenha(error));
-      });
-  });
+  alert("Senha atualizada com sucesso. Você será deslogado para aplicar as mudanças.");
+  try {
+    // O onAuthStateChanged vai detectar a mudança e redirecionar automaticamente.
+    await signOut(auth);
+  } catch (error) {
+    console.error("Erro ao fazer logout:", error);
+    alert("Erro ao tentar sair.");
+  }
 });

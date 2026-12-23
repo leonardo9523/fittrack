@@ -23,8 +23,7 @@ async function main() {
                   // 3. Renderizar os dados na página
                   displayWorkout(querySnapshot);
               } else {
-                  mainContainer.innerHTML = '<h1 class="text-light">Erro: Treino não encontrado.</h1>';
-                  console.log("Nenhum documento encontrado com o ID:", workoutId);
+                  mainContainer.innerHTML = '<h1 class="text-light m-2 p-2">Todos os treinos</h1><p class="text-light m-2 p-2">Nenhum treino registrado ainda.</p>';
                 }
             } catch (error) {
                 mainContainer.innerHTML = '<h1 class="text-light">Ocorreu um erro ao carregar o treino.</h1>';

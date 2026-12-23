@@ -116,6 +116,15 @@ Cypress.Commands.add('criarTreino', (uid, { data, exercicios }) => {
   cy.wrap(workoutId, { log: false })
 })
 
+// Troca as regras de segurança do emulador. Quem usar deve restaurar as do firestore.rules no fim
+Cypress.Commands.add('definirRegrasDoFirestore', (content) => {
+  cy.request({
+    method: 'PUT',
+    url: `${FIRESTORE_URL}/emulator/v1/projects/${projectId()}:securityRules`,
+    body: { rules: { files: [{ name: 'firestore.rules', content }] } }
+  })
+})
+
 // Popula o catálogo do autocomplete
 Cypress.Commands.add('criarExercicios', (titulos) => {
   titulos.forEach((titulo, i) => cy.criarDocumento(`Exercicios/exercicio-${i + 1}`, { Titulo: titulo }))

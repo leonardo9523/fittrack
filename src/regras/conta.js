@@ -20,6 +20,8 @@ export function validarNovaSenha(novaSenha, confirmacao, senhaAtual) {
 const senhaIncorreta = (error) =>
     error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential';
 
+const sessaoExpirada = (error) => error.code === 'auth/requires-recent-login';
+
 export function mensagemErroCadastro(error) {
     if (error.code === 'auth/email-already-in-use') return "Erro: Este e-mail já está em uso.";
     if (error.code === 'auth/invalid-email') return "Erro: O e-mail fornecido não é válido.";
@@ -28,17 +30,12 @@ export function mensagemErroCadastro(error) {
 
 export function mensagemErroExclusao(error) {
     if (senhaIncorreta(error)) return "Senha incorreta. A conta não foi deletada.";
-    return mensagemErroGenerica(error);
+    if (sessaoExpirada(error)) return "Sessão expirada. Por favor, faça login novamente e tente excluir a conta imediatamente.";
+    return `Ocorreu um erro ao deletar a conta: ${error.message}`;
 }
 
 export function mensagemErroTrocaSenha(error) {
     if (senhaIncorreta(error)) return "Senha incorreta. A sua senha atual está incorreta.";
-    return mensagemErroGenerica(error);
-}
-
-function mensagemErroGenerica(error) {
-    if (error.code === 'auth/requires-recent-login') {
-        return "Sessão expirada. Por favor, faça login novamente e tente excluir a conta imediatamente.";
-    }
-    return `Ocorreu um erro ao deletar a conta: ${error.message}`;
+    if (sessaoExpirada(error)) return "Sessão expirada. Por favor, faça login novamente e tente alterar a senha.";
+    return `Ocorreu um erro ao alterar a senha: ${error.message}`;
 }
