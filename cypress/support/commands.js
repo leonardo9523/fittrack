@@ -213,6 +213,11 @@ Cypress.Commands.add('responderConfirmacao', (resposta) => {
   cy.on('window:confirm', cy.stub().returns(resposta).as('confirmacao'))
 })
 
+// Responde aos prompt() das páginas abertas depois deste comando. null equivale a cancelar
+Cypress.Commands.add('responderPrompt', (resposta) => {
+  cy.on('window:before:load', (win) => { win.prompt = () => resposta })
+})
+
 // Confere, na tela de detalhe, o nome e cada série de um exercício
 Cypress.Commands.add('validarExercicio', (indice, { titulo, sets }) => {
   const { exerciseBlock, view } = selectors.detail

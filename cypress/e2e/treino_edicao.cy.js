@@ -87,7 +87,7 @@ describe('Edição de treinos', () => {
   })
 
   it('permite favoritar um treino que já foi editado', () => {
-    cy.on('window:before:load', (win) => { win.prompt = () => 'Treino A' })
+    cy.responderPrompt('Treino A')
     abrirTreino([supino])
     editarExercicio(0).within(() => {
       cy.preencherCampo(detail.exerciseName, 'Supino reto')

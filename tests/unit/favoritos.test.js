@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { montarExerciciosFavoritos } from '../../src/regras/favoritos.js'
+import { avaliarFavorito, montarExerciciosFavoritos } from '../../src/regras/favoritos.js'
 
 describe('montarExerciciosFavoritos', () => {
   it('guarda só o nome e a ordem, sem cargas e repetições', () => {
@@ -21,8 +21,31 @@ describe('montarExerciciosFavoritos', () => {
   })
 })
 
-// O app ainda não tem código que valide estas regras (ver CLAUDE.md)
-describe('validação do favorito', () => {
-  it.todo('recusa o 6º favorito do usuário')
-  it.todo('pede confirmação quando o título já existe')
+describe('avaliarFavorito', () => {
+  const cinco = ['A', 'B', 'C', 'D', 'E']
+
+  it('permite um título novo até o 5º favorito', () => {
+    expect(avaliarFavorito('Treino', [])).toEqual({})
+    expect(avaliarFavorito('Treino', cinco.slice(1))).toEqual({})
+  })
+
+  it('recusa o 6º favorito do usuário', () => {
+    expect(avaliarFavorito('Treino', cinco)).toEqual({
+      erro: 'Você já tem 5 treinos favoritos, o máximo permitido. Remova um deles para salvar outro.'
+    })
+  })
+
+  it.each([[['A']], [cinco]])('pede confirmação quando o título já existe, mesmo no limite', (existentes) => {
+    expect(avaliarFavorito('A', existentes)).toEqual({
+      confirmar: 'Já existe um treino favorito chamado "A". Deseja substituí-lo?'
+    })
+  })
+
+  it('recusa título vazio', () => {
+    expect(avaliarFavorito('', [])).toEqual({ erro: 'Informe o título do treino favorito.' })
+  })
+
+  it('recusa "/", que não pode fazer parte do ID do documento', () => {
+    expect(avaliarFavorito('Peito/Tríceps', [])).toEqual({ erro: 'O título do treino favorito não pode ter "/".' })
+  })
 })

@@ -42,7 +42,15 @@ export const selectors = {
     copyReps: '.btn-copy-reps',
     removeExercise: '.btn-remover-exercicio',
     editExercise: '.btn-editar-exercicio',
-    summaryTitle: '.exercise-summary-title'
+    summaryTitle: '.exercise-summary-title',
+    saveFavorite: '#switchFavorite',
+    favoriteTitle: '#favoriteWorkoutTitle',
+    updateFavorite: '#switchEditFavorite',
+    deleteFavorite: '#btnDeleteFavorite'
+  },
+  // Tela inicial (registrar_novo_treino.html)
+  home: {
+    favorites: '#favoriteWorkoutsContainer .card h2'
   },
   // Detalhe do treino (treino.html)
   detail: {

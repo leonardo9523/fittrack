@@ -4,6 +4,7 @@ import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/
 import { parseCustomDate, generateWorkoutId, validarData } from './regras/datas.js';
 import { montarExercicios, validarExercicios, lerNumeroDeSeries, filtrarExercicios } from './regras/treino.js';
 import { montarExerciciosFavoritos } from './regras/favoritos.js';
+import { confirmarFavorito } from './favoritos.js';
 
 
 // Função principal assíncrona para organizar o código
@@ -357,12 +358,22 @@ async function main() {
                 return;
             }
 
+            // Confere o favorito antes de gravar o treino, para não salvar só metade
+            let favoriteWorkoutTitle = null;
+            if (switchFavorite.checked) {
+                favoriteWorkoutTitle = await confirmarFavorito(currentUser.uid, document.getElementById("favoriteWorkoutTitle").value);
+                if (favoriteWorkoutTitle === null) {
+                    btnSave.disabled = false;
+                    return;
+                }
+            }
+
             // Salva os dados no Firestore
             await setDoc(workoutDocRef, workoutData);
 
             console.log("Rotina salva:", rotina);
             
-            if ((title && switchEditFavorite.checked) || switchFavorite.checked) {
+            if ((title && switchEditFavorite.checked) || favoriteWorkoutTitle) {
                 const favoriteExercises = montarExerciciosFavoritos(rotina);
 
                 if (title && switchEditFavorite.checked) {
@@ -378,8 +389,7 @@ async function main() {
                     }
                 }
 
-                if (switchFavorite.checked) {
-                    const favoriteWorkoutTitle = document.getElementById("favoriteWorkoutTitle").value;
+                if (favoriteWorkoutTitle) {
                     const favoriteWorkoutData = {
                         title: favoriteWorkoutTitle,
                         exercises: favoriteExercises
