@@ -41,7 +41,7 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 |---|---|---|
 | `index.html` | `auth_signin.js` | Login |
 | `cadastro.html` | `auth_signup_password.js` | Cadastro |
-| `registrar_novo_treino.html` | `registrar_novo_treino.js` | Tela inicial após o login: favoritos e 3 últimos treinos |
+| `registrar_novo_treino.html` | `registrar_novo_treino.js` | Tela inicial após o login: treino de hoje ou o próximo, favoritos e 3 últimos treinos |
 | `rotina_treino.html` | `rotina_treino.js` | Formulário de registro; com `?title=` abre um favorito |
 | `treino.html?workoutId=` | `treino.js` | Detalhe: editar/deletar exercício, favoritar/deletar treino |
 | `historico.html` | `historico.js` | Todos os treinos |
@@ -94,6 +94,7 @@ usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga, worko
 - Ao registrar em um dia livre, o app oferece remarcar o treino perdido mais recente dos 7 dias anteriores: o dia original fica livre e o treino conta uma vez.
 - Treino e marcação são gravados no mesmo lote. Deletar o treino desfaz a marcação.
 - Se a agenda não puder ser lida, o app avisa e salva o treino como extra: a agenda nunca impede o registro.
+- A tela inicial mostra o treino de hoje enquanto não for feito, com "Começar", e depois o próximo. Se a agenda falhar, o cartão não aparece e o resto da tela funciona.
 - O resumo do mês conta feitos sobre feitos mais perdidos. Hoje só entra depois de feito; folgas e extras não entram na porcentagem.
 
 **Conta**
@@ -116,7 +117,7 @@ Nenhuma no momento. Ao encontrar uma, registre-a aqui com o teste em `it.skip` o
 
 **E2E** (`cypress/e2e/`)
 
-- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico`, `agenda` (calendário, rotina e folga), `agenda_treino` (treino feito e remarcação) e `usuario`.
+- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico`, `agenda` (calendário, rotina e folga), `agenda_treino` (treino feito e remarcação), `agenda_inicio` (cartão da tela inicial) e `usuario`.
 - Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.
 - Mantenha os arquivos com até uns 15 testes ativos: com muitos testes seguidos, o navegador do Cypress já travou por falta de memória.
 - `Cypress.env()` não existe mais: leia variáveis com `cy.env([...])`, como no `before` de `commands.js`.

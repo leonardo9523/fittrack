@@ -8,6 +8,7 @@
 const MAX_NOME = 40;
 const MAX_DIAS_DE_FOLGA = 60;
 export const DIAS_PARA_REMARCAR = 7;
+export const DIAS_DO_PROXIMO = 60; // Alcança o treino depois da folga mais longa
 
 const doisDigitos = (numero) => String(numero).padStart(2, '0');
 
@@ -116,6 +117,13 @@ export function avaliarRegistro(chave, agenda, hoje) {
         }
     }
     return null;
+}
+
+// O próximo treino a fazer, a partir de hoje, ou null
+export function proximoTreino(agenda, hoje) {
+    return listarDias(hoje, somarDias(hoje, DIAS_DO_PROXIMO))
+        .map((chave) => montarDia(chave, agenda, hoje))
+        .find(({ situacao }) => situacao === 'agendado') || null;
 }
 
 // As funções de validação devolvem a mensagem de erro ou null

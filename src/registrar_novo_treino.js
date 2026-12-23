@@ -2,6 +2,8 @@ import { doc, getDocs, query, collection, orderBy, limit, getDoc } from "https:/
 import { auth, db } from './firebase-config.js'; 
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
 import { formatarData } from './regras/datas.js';
+import { carregarAgenda, carregarFavoritos } from './agenda_dados.js';
+import { chaveDoDia, dataDaChave, DIAS_DO_PROXIMO, montarDia, proximoTreino, somarDias } from './regras/agenda.js';
 
 async function main() {
     const userEmailLabel = document.getElementById("lblUserEmail");
@@ -11,6 +13,7 @@ async function main() {
     onAuthStateChanged(auth, async (user) => {
         if (user) {
             userEmailLabel.textContent = user.email;
+            exibirAgenda(user.uid); // Sem await: não atrasa os favoritos e o histórico
             try {
                 const [historicoSnapshot, favoritosSnapshot] = await Promise.all([
                     searchHistorico(user.uid),
@@ -37,6 +40,42 @@ async function main() {
             window.location.href = "index.html";
         }
     });
+
+    // Mostra o treino de hoje ou o próximo. Se a agenda falhar, o cartão não aparece
+    async function exibirAgenda(uid) {
+        try {
+            const hoje = chaveDoDia(new Date());
+            const [agenda, favoritos] = await Promise.all([
+                carregarAgenda(uid, hoje, somarDias(hoje, DIAS_DO_PROXIMO)),
+                carregarFavoritos(uid)
+            ]);
+            const proximo = proximoTreino(agenda, hoje);
+            const feitoHoje = montarDia(hoje, agenda, hoje).situacao === 'feito';
+            const titulo = document.getElementById("lblProximoTreino");
+            const detalhe = document.getElementById("lblDetalheAgenda");
+            const btnComecar = document.getElementById("btnComecarTreino");
+
+            if (proximo && proximo.chave === hoje) {
+                titulo.textContent = `Hoje: ${proximo.nome}`;
+                detalhe.textContent = "Está na sua agenda.";
+                // Se o favorito foi apagado, o registro abre em branco
+                btnComecar.href = favoritos.includes(proximo.favorito)
+                    ? `rotina_treino.html?title=${encodeURIComponent(proximo.favorito)}`
+                    : "rotina_treino.html";
+                btnComecar.hidden = false;
+            } else if (proximo) {
+                const data = dataDaChave(proximo.chave).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+                titulo.textContent = `Próximo treino: ${proximo.nome}`;
+                detalhe.textContent = feitoHoje ? `O treino de hoje está feito. O próximo é ${data}.` : `Hoje não há treino agendado. O próximo é ${data}.`;
+            } else {
+                titulo.textContent = feitoHoje ? "O treino de hoje está feito" : "Nenhum treino agendado";
+                detalhe.textContent = "Monte sua rotina da semana na agenda.";
+            }
+            document.getElementById("cartaoAgenda").hidden = false;
+        } catch (error) {
+            console.error("Erro ao carregar a agenda:", error);
+        }
+    }
 
     async function searchHistorico(uid) {
         const workoutsCollectionRef = collection(db, "usuarios", uid, "workouts");
