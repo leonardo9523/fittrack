@@ -101,7 +101,13 @@ export const selectors = {
     detalheAgendaMes: '#lblDetalheAgendaMes',
     agendados: '#lblAgendados',
     frequencia: '#graficoFrequencia',
-    volume: '#graficoVolume'
+    volume: '#graficoVolume',
+    recordesRecentes: '#lblRecordesRecentes',
+    exercicio: '#selExercicio',
+    evolucao: '#graficoEvolucao',
+    medida: '#lblMedida',
+    recordes: '#tabelaRecordes tbody tr',
+    verRecordes: '#btnVerRecordes'
   },
   // Detalhe do treino (treino.html)
   detail: {

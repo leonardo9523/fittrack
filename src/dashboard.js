@@ -2,15 +2,24 @@ import { auth, db } from './firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
 import { collection, getDocs, orderBy, query } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
 import { carregarAjustes } from './agenda_dados.js';
-import { criarGraficoDeBarras } from './grafico.js';
+import { criarGraficoDeBarras, criarGraficoDeLinha } from './grafico.js';
 import { chaveDoDia, dataDaChave, descreverResumo, montarMes, resumirMes } from './regras/agenda.js';
-import { calcularSequencia, descreverAgendados, descreverFaixa, dividirPeriodo, resumirFaixas } from './regras/estatisticas.js';
+import { agruparExercicios, calcularSequencia, descreverAgendados, descreverFaixa, dividirPeriodo, montarEvolucao, resumirFaixas, resumirRecordes } from './regras/estatisticas.js';
 
 const porId = (id) => document.getElementById(id);
 const hoje = chaveDoDia(new Date());
 const contar = (quantidade, singular, plural) => `${quantidade.toLocaleString('pt-BR')} ${quantidade === 1 ? singular : plural}`;
 
+const RECORDES_VISIVEIS = 10;
+const formatarNumero = (valor) => valor.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+const formatarMarca = (valor, medida) => (medida === 'carga' ? `${formatarNumero(valor)} kg` : contar(valor, 'repetição', 'repetições'));
+const formatarDia = (chave) => dataDaChave(chave).toLocaleDateString('pt-BR');
+
 let treinos = [];
+let exercicios = [];
+let recordes = [];
+let exibirTodos = false;
+let inicioDoPeriodo = hoje;
 let agenda = null; // null se não puder ser lida
 
 const exibirFrequencia = criarGraficoDeBarras(porId("graficoFrequencia"), {
@@ -25,6 +34,15 @@ const exibirVolume = criarGraficoDeBarras(porId("graficoVolume"), {
     formatar: (valor) => `${valor.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg`,
     formatarEixo: (valor, maximo) => valor.toLocaleString('pt-BR', { notation: maximo >= 10000 ? 'compact' : 'standard' })
 });
+
+const exibirPontos = criarGraficoDeLinha(porId("graficoEvolucao"), {
+    titulo: 'Evolução do exercício',
+    colunas: ['Data', 'Marca'],
+    formatar: (valor) => formatarMarca(valor, exercicioEscolhido().medida),
+    formatarEixo: formatarNumero
+});
+
+const exercicioEscolhido = () => exercicios.find(({ id }) => id === porId("selExercicio").value);
 
 async function carregarTreinos(uid) {
     const { docs } = await getDocs(query(collection(db, "usuarios", uid, "workouts"), orderBy("date")));
@@ -67,6 +85,60 @@ function exibirPeriodo() {
     const agendados = agenda && descreverAgendados(agenda, faixas[0].inicio, hoje);
     porId("lblAgendados").textContent = agendados || '';
     porId("lblAgendados").hidden = !agendados;
+
+    inicioDoPeriodo = faixas[0].inicio;
+    if (exercicios.length) exibirEvolucao();
+}
+
+function exibirEvolucao() {
+    const exercicio = exercicioEscolhido();
+    const pontos = montarEvolucao(exercicio, inicioDoPeriodo);
+    const inicio = dataDaChave(inicioDoPeriodo);
+    const duracao = dataDaChave(hoje) - inicio;
+    porId("graficoEvolucao").hidden = !pontos.length;
+    porId("lblSemEvolucao").hidden = pontos.length > 0;
+    porId("lblMedida").textContent = exercicio.medida === 'carga'
+        ? 'A maior carga de cada dia.'
+        : 'Exercício de peso corporal: o maior número de repetições em uma série, em cada dia.';
+    if (!pontos.length) return;
+    exibirPontos(pontos.map(({ chave, valor }) => ({
+        rotulo: dataDaChave(chave).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }),
+        descricao: formatarDia(chave),
+        valor,
+        posicao: duracao ? (dataDaChave(chave) - inicio) / duracao : 1
+    })));
+}
+
+// O mais treinado vem escolhido. A lista fica em ordem alfabética
+function prepararExercicios() {
+    exercicios = agruparExercicios(treinos);
+    const resumo = resumirRecordes(exercicios, hoje);
+    recordes = resumo.recordes;
+    porId("lblRecordesRecentes").textContent = String(resumo.recentes);
+    porId("cartaoEvolucao").hidden = porId("cartaoRecordes").hidden = !exercicios.length;
+    if (!exercicios.length) return;
+    const emOrdem = [...exercicios].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    porId("selExercicio").replaceChildren(...emOrdem.map(({ id, nome }) => new Option(nome, id)));
+    porId("selExercicio").value = exercicios[0].id;
+    exibirRecordes();
+}
+
+function exibirRecordes() {
+    const visiveis = exibirTodos ? recordes : recordes.slice(0, RECORDES_VISIVEIS);
+    porId("tabelaRecordes").tBodies[0].replaceChildren(...visiveis.map(({ nome, medida, valor, chave, recente }) => {
+        const linha = document.createElement('tr');
+        [nome, formatarMarca(valor, medida), formatarDia(chave)].forEach((texto) => { linha.insertCell().textContent = texto; });
+        if (recente) {
+            const selo = document.createElement('span');
+            selo.className = 'badge text-bg-success ms-2';
+            selo.textContent = 'Novo';
+            linha.cells[1].append(selo);
+        }
+        return linha;
+    }));
+    const botao = porId("btnVerRecordes");
+    botao.hidden = recordes.length <= RECORDES_VISIVEIS;
+    botao.textContent = exibirTodos ? 'Ver menos' : `Ver todos (${recordes.length})`;
 }
 
 onAuthStateChanged(auth, async (user) => {
@@ -82,6 +154,7 @@ onAuthStateChanged(auth, async (user) => {
         }
         porId("conteudo").hidden = false;
         exibirNumeros();
+        prepararExercicios();
         exibirPeriodo();
     } catch (error) {
         console.error("Erro ao carregar o dashboard:", error);
@@ -90,3 +163,8 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 document.querySelectorAll('input[name="periodo"]').forEach((opcao) => opcao.addEventListener('change', exibirPeriodo));
+porId("selExercicio").addEventListener('change', exibirEvolucao);
+porId("btnVerRecordes").addEventListener('click', () => {
+    exibirTodos = !exibirTodos;
+    exibirRecordes();
+});

@@ -99,3 +99,76 @@ export function descreverFaixa({ inicio, fim, atual }) {
         descricao: atual ? `${descricao} (em andamento)` : descricao
     };
 }
+
+const DIAS_DE_RECORDE_RECENTE = 30;
+
+// "Supino reto", "supino  Reto " e "Supíno reto" são o mesmo exercício
+export function normalizarNome(titulo) {
+    return String(titulo ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ');
+}
+
+// Agrupa o histórico por exercício, do mais ao menos treinado:
+// [{ id, nome, medida, marcas: [{ chave, valor }] }], com uma marca por treino.
+// medida é 'carga' ou, se o exercício nunca teve carga, 'repeticoes'. nome é a forma mais recente de escrever
+export function agruparExercicios(treinos) {
+    const grupos = new Map();
+    for (const { chave, exercicios } of treinos) {
+        const doTreino = new Map();
+        for (const exercicio of exercicios) {
+            const id = normalizarNome(exercicio.titulo);
+            const series = seriesValidas(exercicio);
+            if (!id || !series.length) continue;
+            const nome = exercicio.titulo.trim().replace(/\s+/g, ' ');
+            doTreino.set(id, { nome, series: [...(doTreino.get(id)?.series || []), ...series] });
+        }
+        for (const [id, { nome, series }] of doTreino) {
+            const grupo = grupos.get(id) || { id, sessoes: [] };
+            grupo.nome = nome;
+            grupo.sessoes.push({
+                chave,
+                carga: Math.max(...series.map(({ carga }) => carga)),
+                repeticoes: Math.max(...series.map(({ reps }) => reps))
+            });
+            grupos.set(id, grupo);
+        }
+    }
+    return [...grupos.values()]
+        .map(({ id, nome, sessoes }) => {
+            const medida = sessoes.some(({ carga }) => carga > 0) ? 'carga' : 'repeticoes';
+            return { id, nome, medida, marcas: sessoes.map((sessao) => ({ chave: sessao.chave, valor: sessao[medida] })) };
+        })
+        .sort((a, b) => b.marcas.length - a.marcas.length);
+}
+
+// A maior marca de cada dia, desde o início do período
+export function montarEvolucao({ marcas }, inicio) {
+    const dias = new Map();
+    for (const { chave, valor } of marcas) {
+        if (chave >= inicio) dias.set(chave, Math.max(valor, dias.get(chave) ?? 0));
+    }
+    return [...dias].map(([chave, valor]) => ({ chave, valor }));
+}
+
+// As marcas que superaram todas as anteriores. A primeira do exercício não conta, nem um empate
+export function listarRecordesBatidos({ marcas }) {
+    let melhor = marcas[0].valor;
+    return marcas.filter(({ valor }) => {
+        if (valor <= melhor) return false;
+        melhor = valor;
+        return true;
+    });
+}
+
+// O recorde atual de cada exercício, do mais recente ao mais antigo, e quantos foram batidos há pouco
+export function resumirRecordes(exercicios, hoje) {
+    const limite = somarDias(hoje, -DIAS_DE_RECORDE_RECENTE);
+    let recentes = 0;
+    const recordes = exercicios.map((exercicio) => {
+        const batidos = listarRecordesBatidos(exercicio);
+        recentes += batidos.filter(({ chave }) => chave > limite).length;
+        const { chave, valor } = batidos.at(-1) || exercicio.marcas[0];
+        return { id: exercicio.id, nome: exercicio.nome, medida: exercicio.medida, chave, valor, recente: batidos.length > 0 && chave > limite };
+    });
+    recordes.sort((a, b) => (a.chave === b.chave ? a.nome.localeCompare(b.nome, 'pt-BR') : a.chave < b.chave ? 1 : -1));
+    return { recordes, recentes };
+}

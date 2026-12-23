@@ -47,7 +47,7 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 | `historico.html` | `historico.js` | Todos os treinos |
 | `agenda.html` | `agenda.js` | Calendário, rotina semanal, folgas e resumo do mês |
 | `usuario.html` | `usuario.js` | Alterar senha e deletar conta |
-| `dashboard.html` | `dashboard.js` | Números do histórico e gráficos de frequência e volume, com escolha de período |
+| `dashboard.html` | `dashboard.js` | Números do histórico e gráficos de frequência, volume e evolução, com escolha de período, e recordes pessoais |
 
 - As regras puras (datas, agenda, montagem de treinos e favoritos, validação de senha, mensagens de erro) ficam em `src/regras/`. Esses módulos não acessam DOM nem Firebase: recebem e devolvem valores. As páginas leem a tela, chamam as regras e gravam. `src/favoritos.js` reúne a conferência de favoritos usada pelo registro e pelo detalhe, e `src/agenda_dados.js` reúne as leituras e gravações da agenda.
 - Os gráficos são SVG próprio (`src/grafico.js`), sem biblioteca. Cada um repete os valores em uma tabela, que é o que os testes conferem.
@@ -104,6 +104,9 @@ usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga, worko
 - Semana de domingo a sábado. As barras são semanas em 1 e 3 meses e meses em 1 ano e tudo; as vazias continuam no gráfico, e a atual aparece como em andamento.
 - Sequência: semanas seguidas com pelo menos um treino. A semana atual sem treino não a quebra.
 - Volume: soma de carga × repetições. Peso corporal (carga 0) não soma, e séries inválidas de treinos antigos são ignoradas.
+- Nomes de exercício que só diferem em maiúsculas, acentos ou espaços contam juntos nas estatísticas; os treinos salvos não mudam.
+- Evolução: a maior carga de cada dia. O exercício que nunca teve carga maior que 0 é medido pelo maior número de repetições em uma série, e passa a ser medido por carga quando ela aparece.
+- Recorde batido: marca maior que todas as anteriores, no máximo um por treino e exercício. A primeira marca e os empates não contam. "Recente" são os últimos 30 dias.
 - Os agendados feitos no período só aparecem se havia algo agendado. Se a agenda falhar, o resto da página funciona.
 
 **Conta**
