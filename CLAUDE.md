@@ -141,6 +141,27 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 - Quando um E2E falha, as telas ficam no artefato `telas-de-erro` da execução.
 - **Falha intermitente conhecida:** em 2026-12-22, um teste de `treino_detalhe` falhou uma vez no CI porque o exercício não apareceu em 15 s, e passou ao repetir. A causa não foi encontrada em cerca de 700 repetições. Se voltar, veja o artefato antes de repetir a execução.
 
+## Deploy
+
+O trabalho se acumula na `main`; a branch `hosting` marca o que está publicado. O deploy é manual e só acontece quando o autor pedir, em geral depois de alterações relevantes.
+
+1. Confira se o CI da `main` está verde e se a `main` local está atualizada e sem alterações pendentes.
+2. Avance a `hosting` até a `main` e envie. Ela só recebe o que já está na `main`, nunca commits próprios; se o avanço for recusado, investigue em vez de forçar.
+3. Gere o build e publique só o site:
+
+```bash
+git fetch . main:hosting
+git push origin hosting
+npm run build
+firebase deploy --only hosting
+```
+
+4. Confira https://the-fittrack-project.web.app: os arquivos em `assets/` devem ter os mesmos nomes dos de `dist/assets/`.
+
+- O deploy publica o que estiver em `dist/`, que não é versionado: gere o build sempre antes, a partir do mesmo commit da `hosting`.
+- Use `--only hosting`: sem isso, as regras do Firestore também são publicadas. Se `firestore.rules` mudou desde o último deploy, avise o autor, porque as regras são publicadas à parte.
+- Para desfazer, volte à versão anterior no Console do Firebase, em Hosting.
+
 ## Regras de segurança do Firestore
 
 - `firestore.rules` é vinculado pelo `firebase.json` e usado também pelo emulador. Cada usuário acessa só `usuarios/{uid}` e suas subcoleções; `Exercicios` é só leitura para quem está logado; o resto é negado.
