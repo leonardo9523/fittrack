@@ -62,6 +62,28 @@ export const selectors = {
   home: {
     favorites: '#favoriteWorkoutsContainer .card h2'
   },
+  // Agenda (agenda.html). Cada dia tem data-dia="aaaa-MM-dd"
+  agenda: {
+    dias: '.agenda-dia',
+    mes: '#lblMes',
+    mesAnterior: '#btnMesAnterior',
+    mesSeguinte: '#btnMesSeguinte',
+    editarRotina: '#btnEditarRotina',
+    formRotina: '#formRotina',
+    salvarRotina: '#btnSalvarRotina',
+    folga: '#btnFolga',
+    folgaInicio: '#dtFolgaInicio',
+    folgaFim: '#dtFolgaFim',
+    marcarFolga: '#btnMarcarFolga',
+    removerFolga: '#btnRemoverFolga',
+    situacao: '#lblSituacao',
+    formDia: '#formDia',
+    nomeDia: '#txtNomeDia',
+    favoritoDia: '#selFavoritoDia',
+    salvarDia: '#btnSalvarDia',
+    liberarDia: '#btnLiberarDia',
+    voltarRotina: '#btnVoltarRotina'
+  },
   // Detalhe do treino (treino.html)
   detail: {
     exerciseBlock: '.exercise-block',

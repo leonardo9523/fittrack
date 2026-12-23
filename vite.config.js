@@ -9,6 +9,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: 'index.html',
+        agenda: 'agenda.html',
         cadastro: 'cadastro.html',
         dashboard: 'dashboard.html',
         historico: 'historico.html',

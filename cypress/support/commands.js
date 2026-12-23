@@ -27,6 +27,8 @@ const paraData = (texto) => {
 
 // Conversão entre valores JavaScript e o formato da API REST do Firestore
 const paraFirestore = (valor) => {
+  if (valor === null) return { nullValue: null }
+  if (typeof valor === 'boolean') return { booleanValue: valor }
   if (valor instanceof Date) return { timestampValue: valor.toISOString() }
   if (Array.isArray(valor)) return { arrayValue: { values: valor.map(paraFirestore) } }
   if (typeof valor === 'object') return { mapValue: { fields: camposParaFirestore(valor) } }
@@ -125,6 +127,11 @@ Cypress.Commands.add('criarTreino', (uid, { data, exercicios }) => {
     performedExercises: exercicios.map((exercicio, i) => ({ order: i + 1, ...exercicio }))
   })
   cy.wrap(workoutId, { log: false })
+})
+
+// Fixa a data de hoje nas páginas abertas depois deste comando. data: 'dd/MM/yyyy HH:mm'
+Cypress.Commands.add('fixarHoje', (data) => {
+  cy.clock(paraData(data), ['Date'])
 })
 
 // Troca as regras de segurança do emulador. Quem usar deve restaurar as do firestore.rules no fim

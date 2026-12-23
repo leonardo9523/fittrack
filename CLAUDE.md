@@ -45,10 +45,11 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 | `rotina_treino.html` | `rotina_treino.js` | Formulário de registro; com `?title=` abre um favorito |
 | `treino.html?workoutId=` | `treino.js` | Detalhe: editar/deletar exercício, favoritar/deletar treino |
 | `historico.html` | `historico.js` | Todos os treinos |
+| `agenda.html` | `agenda.js` | Calendário, rotina semanal e folgas |
 | `usuario.html` | `usuario.js` | Alterar senha e deletar conta |
 | `dashboard.html` | `dashboard.js` | Inacabada, com dados fixos. **Fora do escopo de testes** |
 
-- As regras puras (datas, montagem de treinos e favoritos, validação de senha, mensagens de erro) ficam em `src/regras/`. Esses módulos não acessam DOM nem Firebase: recebem e devolvem valores. As páginas leem a tela, chamam as regras e gravam. `src/favoritos.js` reúne a conferência de favoritos usada pelo registro e pelo detalhe.
+- As regras puras (datas, agenda, montagem de treinos e favoritos, validação de senha, mensagens de erro) ficam em `src/regras/`. Esses módulos não acessam DOM nem Firebase: recebem e devolvem valores. As páginas leem a tela, chamam as regras e gravam. `src/favoritos.js` reúne a conferência de favoritos usada pelo registro e pelo detalhe, e `src/agenda_dados.js` reúne as leituras e gravações da agenda.
 - O SDK do Firebase é importado da CDN (gstatic), não do pacote npm. Bootstrap e o datepicker (Tempus Dominus) também vêm de CDN, então os testes precisam de internet.
 - `global.js` cuida do e-mail no menu, do logout e do redirecionamento sem login, mas `registrar_novo_treino.html` não o carrega: `registrar_novo_treino.js` faz o mesmo por conta própria.
 
@@ -59,6 +60,8 @@ Exercicios/{id}                            { Titulo }   # catálogo do autocompl
 usuarios/{uid}                             { email, criadoEm }
 usuarios/{uid}/workouts/{workoutId}        { date, performedExercises: [{ order, titulo, sets: [{ weight, reps }] }] }
 usuarios/{uid}/favoriteWorkouts/{título}   { title, exercises: [{ order, titulo }] }
+usuarios/{uid}/rotinas/{aaaa-MM-dd}        { dias: { "1": { nome, favorito } } }   # vale a partir da data; 0 = domingo
+usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga }        # só dias que fogem da rotina
 ```
 
 `workoutId` são os dígitos da data (`dd/MM/yyyy HH:mm` → `ddMMyyyyHHmm`). O título do favorito é o ID do documento.
@@ -81,9 +84,16 @@ usuarios/{uid}/favoriteWorkouts/{título}   { title, exercises: [{ order, titulo
 - Título é obrigatório e não pode ter `/`, porque é o ID do documento.
 - No registro, se o favorito for recusado, o treino também não é salvo.
 
+**Agenda**
+- A rotina semanal preenche o calendário, e um dia específico pode ser trocado, incluído ou liberado. Um treino por dia, sem horário.
+- Treino agendado tem nome livre de até 40 caracteres e um favorito opcional. Se o favorito for apagado, a agenda mantém o nome.
+- Mudar a rotina vale de hoje em diante: os dias passados não mudam, e os ajustes em datas futuras são mantidos.
+- Só é possível agendar, trocar ou liberar de hoje em diante. Folga também vale para dias passados, em períodos de até 60 dias, e removê-la devolve o que estava agendado.
+- Um dia agendado sem treino só vira perdido no dia seguinte.
+
 **Conta**
 - Senha com no mínimo 6 caracteres.
-- Deletar a conta deve apagar tudo: login, documento do usuário, treinos e favoritos. Subcoleção nova em `usuarios/{uid}` precisa entrar em `usuario.js`.
+- Deletar a conta deve apagar tudo: login, documento do usuário, treinos, favoritos e agenda. Subcoleção nova em `usuarios/{uid}` precisa entrar em `usuario.js`.
 - Se a gravação de `usuarios/{uid}` falhar no cadastro, a conta criada é desfeita.
 
 ## Divergências conhecidas no app
@@ -101,7 +111,7 @@ Nenhuma no momento. Ao encontrar uma, registre-a aqui com o teste em `it.skip` o
 
 **E2E** (`cypress/e2e/`)
 
-- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico` e `usuario`.
+- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico`, `agenda` (calendário, rotina e folga) e `usuario`.
 - Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.
 - Mantenha os arquivos com até uns 15 testes ativos: com muitos testes seguidos, o navegador do Cypress já travou por falta de memória.
 - `Cypress.env()` não existe mais: leia variáveis com `cy.env([...])`, como no `before` de `commands.js`.
@@ -124,6 +134,7 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 | `criarTreino(uid, { data, exercicios })` | Cria um treino via API e devolve o `workoutId` |
 | `criarExercicios(titulos)` | Popula o catálogo do autocomplete |
 | `criarDocumento(caminho, campos)` / `lerDocumentos(colecao)` | Gravam e leem qualquer dado no Firestore, ignorando as regras de segurança |
+| `fixarHoje('dd/MM/yyyy HH:mm')` | Fixa a data de hoje nas páginas abertas depois dele. Use-o em testes da agenda, após o login |
 | `definirRegrasDoFirestore(conteudo)` | Troca as regras de segurança do emulador; restaure as do `firestore.rules` no `afterEach` |
 | `logIn(project)` / `successSignUp(project)` | Login e cadastro pela interface |
 | `goToSignUpPage()` | Vai do login ao cadastro |

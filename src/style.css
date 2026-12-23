@@ -96,3 +96,82 @@ body > .container {
 #lblEmailUserPage {
   font-size: 20px;
 }
+
+/* Agenda */
+.agenda-cartao {
+  background-color: #212529;
+}
+
+.agenda-calendario {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.agenda-aviso {
+  grid-column: 1 / -1;
+}
+
+.agenda-semana {
+  color: #adb5bd;
+  text-align: center;
+}
+
+.agenda-dia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 72px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-color: #212529;
+  color: #fff;
+}
+
+.agenda-dia .material-symbols-outlined {
+  font-size: 24px;
+  margin: 0;
+}
+
+.agenda-dia[aria-current="date"] .agenda-numero {
+  padding: 0 6px;
+  border-radius: 8px;
+  background-color: #fff;
+  color: #000;
+}
+
+.agenda-dia[aria-pressed="true"] {
+  border-color: #fff;
+}
+
+.agenda-agendado {
+  background-color: #084298;
+}
+
+.agenda-perdido {
+  background-color: #842029;
+}
+
+.agenda-folga {
+  background-color: #495057;
+}
+
+.agenda-nome {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* No celular, o nome aparece nos detalhes do dia */
+@media (max-width: 575.98px) {
+  .agenda-nome {
+    display: none;
+  }
+
+  .agenda-dia {
+    min-height: 56px;
+  }
+}

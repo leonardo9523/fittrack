@@ -51,6 +51,8 @@ btnDeleteUser.addEventListener("click", async () => {
         // O login é o último: sem ele, as regras de segurança não deixam apagar o resto
         await apagarColecao("usuarios", user.uid, "workouts");
         await apagarColecao("usuarios", user.uid, "favoriteWorkouts");
+        await apagarColecao("usuarios", user.uid, "rotinas");
+        await apagarColecao("usuarios", user.uid, "agenda");
         await deleteDoc(doc(db, "usuarios", user.uid));
         await deleteUser(user);
         alert("Conta deletada com sucesso.");
