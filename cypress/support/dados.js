@@ -25,6 +25,16 @@ export const selectors = {
     password: '#txtPasswordSignin',
     message: '#signin-message'
   },
+  // Dados da conta (usuario.html)
+  user: {
+    email: '#lblEmailUserPage',
+    editPassword: '#btnEditPassword',
+    currentPassword: '#txtPasswordCurrent',
+    newPassword: '#txtPasswordUpdate',
+    newPasswordConfirmation: '#txtPasswordUpdateConfirmation',
+    savePassword: '#btnSaveUpdatePassword',
+    deleteAccount: '#btnDeleteUser'
+  },
   // Formulário de registro (rotina_treino.html)
   workout: {
     new: '#btnRegistrarNovoTreino',

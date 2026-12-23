@@ -50,7 +50,7 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 
 - As regras puras (datas, montagem de treinos e favoritos, validação de senha, mensagens de erro) ficam em `src/regras/`. Esses módulos não acessam DOM nem Firebase: recebem e devolvem valores. As páginas leem a tela, chamam as regras e gravam. `src/favoritos.js` reúne a conferência de favoritos usada pelo registro e pelo detalhe.
 - O SDK do Firebase é importado da CDN (gstatic), não do pacote npm. Bootstrap e o datepicker (Tempus Dominus) também vêm de CDN, então os testes precisam de internet.
-- `global.js` cuida do e-mail no menu, do logout e do redirecionamento sem login, mas nem todas as páginas o carregam.
+- `global.js` cuida do e-mail no menu, do logout e do redirecionamento sem login, mas `registrar_novo_treino.html` não o carrega: `registrar_novo_treino.js` faz o mesmo por conta própria.
 
 ### Dados no Firestore
 
@@ -83,24 +83,12 @@ usuarios/{uid}/favoriteWorkouts/{título}   { title, exercises: [{ order, titulo
 
 **Conta**
 - Senha com no mínimo 6 caracteres.
-- Deletar a conta deve apagar tudo: login, documento do usuário, treinos e favoritos.
+- Deletar a conta deve apagar tudo: login, documento do usuário, treinos e favoritos. Subcoleção nova em `usuarios/{uid}` precisa entrar em `usuario.js`.
+- Se a gravação de `usuarios/{uid}` falhar no cadastro, a conta criada é desfeita.
 
 ## Divergências conhecidas no app
 
-Ao corrigir um item, reative os testes E2E e unitários (`it.skip` → `it`), transforme o `it.todo` correspondente em teste, se houver, e remova o item da lista.
-
-**Comprovadas por teste (`it.skip`)**
-
-- O cadastro redireciona sem esperar o `setDoc`, e `usuarios/{uid}` não é gravado.
-- "Sair" não funciona em `treino.html` (sem listener).
-- Na troca de senha, os erros de sessão expirada e genérico falam em excluir a conta (unitário).
-
-**Identificadas só pela leitura do código, ainda sem teste**
-
-- "Sair" não funciona em `usuario.html` (sem listener).
-- Histórico vazio mostra "Ocorreu um erro ao carregar o treino." (`workoutId` não definido em `historico.js`).
-- Deletar a conta deixa `workouts` e `favoriteWorkouts` órfãos.
-- Senha atual errada na troca de senha não mostra mensagem (reautenticação fora do tratamento de erro).
+Nenhuma no momento. Ao encontrar uma, registre-a aqui com o teste em `it.skip` ou `it.todo`; ao corrigir, reative o teste e remova o item.
 
 ## Convenções de teste
 
@@ -113,7 +101,7 @@ Ao corrigir um item, reative os testes E2E e unitários (`it.skip` → `it`), tr
 
 **E2E** (`cypress/e2e/`)
 
-- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao` e `favoritos`. A criar: `historico` e `usuario`.
+- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico` e `usuario`.
 - Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.
 - Mantenha os arquivos com até uns 15 testes ativos: com muitos testes seguidos, o navegador do Cypress já travou por falta de memória.
 - Não use `cy.spy` em `console.log`: o app loga objetos enormes do Firebase, e o spy os mantém na memória.
@@ -135,6 +123,7 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 | `criarTreino(uid, { data, exercicios })` | Cria um treino via API e devolve o `workoutId` |
 | `criarExercicios(titulos)` | Popula o catálogo do autocomplete |
 | `criarDocumento(caminho, campos)` / `lerDocumentos(colecao)` | Gravam e leem qualquer dado no Firestore, ignorando as regras de segurança |
+| `definirRegrasDoFirestore(conteudo)` | Troca as regras de segurança do emulador; restaure as do `firestore.rules` no `afterEach` |
 | `logIn(project)` / `successSignUp(project)` | Login e cadastro pela interface |
 | `goToSignUpPage()` | Vai do login ao cadastro |
 | `preencherCampo(seletor, valor)` / `clicarBotao(texto)` | Limpa e digita; clica no botão pelo texto |

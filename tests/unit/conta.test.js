@@ -61,14 +61,13 @@ describe('mensagens de erro do Firebase', () => {
     expect(mensagemErroExclusao({ code, message: 'falhou' })).toBe(mensagem)
   })
 
-  // Os dois últimos textos falam em excluir a conta, mas aparecem na troca de senha:
-  // por isso só o caso com texto correto é fixado aqui
-  it.each([['auth/wrong-password'], ['auth/invalid-credential']])('troca de senha: %s', (code) => {
-    expect(mensagemErroTrocaSenha({ code })).toBe('Senha incorreta. A sua senha atual está incorreta.')
-  })
-
-  // BUG (src/regras/conta.js): os textos de sessão expirada e de erro genérico foram copiados da exclusão
-  it.skip.each([['auth/requires-recent-login'], ['auth/outro']])('troca de senha não fala em excluir a conta: %s', (code) => {
-    expect(mensagemErroTrocaSenha({ code, message: 'falhou' })).not.toMatch(/excluir|deletar/)
+  const senhaIncorreta = 'Senha incorreta. A sua senha atual está incorreta.'
+  it.each([
+    ['auth/wrong-password', senhaIncorreta],
+    ['auth/invalid-credential', senhaIncorreta],
+    ['auth/requires-recent-login', 'Sessão expirada. Por favor, faça login novamente e tente alterar a senha.'],
+    ['auth/outro', 'Ocorreu um erro ao alterar a senha: falhou']
+  ])('troca de senha: %s', (code, mensagem) => {
+    expect(mensagemErroTrocaSenha({ code, message: 'falhou' })).toBe(mensagem)
   })
 })

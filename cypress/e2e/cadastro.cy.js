@@ -27,13 +27,28 @@ describe('Cadastro', () => {
     cy.contarUsuariosAuth().should('eq', 1)
   })
 
-  // BUG (src/auth_signup_password.js): o redirecionamento do submit não espera o setDoc, e a gravação se perde
-  it.skip('cadastro grava os dados do usuário no Firestore', () => {
+  it('cadastro grava os dados do usuário no Firestore', () => {
     cy.successSignUp(project)
     cy.lerDocumentos('usuarios').then((usuarios) => {
       expect(usuarios).to.have.length(1)
       expect(usuarios[0].email).to.equal(project.email)
       expect(usuarios[0].criadoEm).to.be.a('date')
+    })
+  })
+
+  describe('quando a gravação dos dados falha', () => {
+    let regras
+    // Lidas antes do teste: se ele falhar, a restauração não depende de mais nada
+    before(() => { cy.readFile('firestore.rules').then((conteudo) => { regras = conteudo }) })
+    beforeEach(() => {
+      cy.definirRegrasDoFirestore('service cloud.firestore { match /databases/{db}/documents { match /{d=**} { allow read, write: if false; } } }')
+    })
+    afterEach(() => { cy.definirRegrasDoFirestore(regras) })
+
+    it('avisa e desfaz a conta, para o e-mail poder ser usado de novo', () => {
+      cy.goToSignUpPage()
+      preencherCadastro(project.email, project.senha)
+      validarErro('Ocorreu um erro inesperado. Tente novamente.')
     })
   })
 
