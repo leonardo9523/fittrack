@@ -68,12 +68,14 @@ describe('Conta do usuário', () => {
   })
 
   describe('exclusão da conta', () => {
-    const colecoes = () => ['workouts', 'favoriteWorkouts'].map((nome) => `usuarios/${uid}/${nome}`)
+    const colecoes = () => ['workouts', 'favoriteWorkouts', 'rotinas', 'agenda'].map((nome) => `usuarios/${uid}/${nome}`)
     const abrirContaComDados = () => {
       cy.then(() => {
         cy.criarTreino(uid, { data: treinoPadrao.data, exercicios: [supino] })
         cy.criarTreino(uid, { data: '11/01/2026 08:00', exercicios: [supino] })
         cy.criarDocumento(`usuarios/${uid}/favoriteWorkouts/A`, { title: 'A', exercises: [{ order: 1, titulo: 'Supino' }] })
+        cy.criarDocumento(`usuarios/${uid}/rotinas/2026-01-01`, { dias: { 1: { nome: 'Costas', favorito: null } } })
+        cy.criarDocumento(`usuarios/${uid}/agenda/2026-01-10`, { folga: true })
       })
       abrirConta()
     }
@@ -82,13 +84,14 @@ describe('Conta do usuário', () => {
       cy.contarUsuariosAuth().should('eq', 1)
       cy.lerDocumentos('usuarios').should('have.length', 1)
       cy.then(() => {
-        const [treinos, favoritos] = colecoes()
+        const [treinos, favoritos, ...agenda] = colecoes()
         cy.lerDocumentos(treinos).should('have.length', 2)
         cy.lerDocumentos(favoritos).should('have.length', 1)
+        agenda.forEach((colecao) => cy.lerDocumentos(colecao).should('have.length', 1))
       })
     }
 
-    it('apaga o login, os dados, os treinos e os favoritos, só deste usuário', () => {
+    it('apaga o login, os dados, os treinos, os favoritos e a agenda, só deste usuário', () => {
       cy.responderConfirmacao(true)
       cy.responderPrompt(project.senha)
       cy.criarDocumento('usuarios/outro/workouts/100120260800', { performedExercises: [] })
