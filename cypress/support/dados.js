@@ -60,7 +60,11 @@ export const selectors = {
   },
   // Tela inicial (registrar_novo_treino.html)
   home: {
-    favorites: '#favoriteWorkoutsContainer .card h2'
+    favorites: '#favoriteWorkoutsContainer .card h2',
+    schedule: '#cartaoAgenda',
+    scheduleTitle: '#lblProximoTreino',
+    scheduleDetail: '#lblDetalheAgenda',
+    start: '#btnComecarTreino'
   },
   // Agenda (agenda.html). Cada dia tem data-dia="aaaa-MM-dd"
   agenda: {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  avaliarRegistro, chaveDoDia, descreverResumo, limitesDoMes, listarDias, montarDia, montarMes, montarRotina, resumirMes,
-  rotinaEmVigor, somarDias,
+  avaliarRegistro, chaveDoDia, descreverResumo, limitesDoMes, listarDias, montarDia, montarMes, montarRotina, proximoTreino,
+  resumirMes, rotinaEmVigor, somarDias,
   validarAgendamento, validarPeriodoDeFolga
 } from '../../src/regras/agenda.js'
 
@@ -136,6 +136,24 @@ describe('avaliarRegistro', () => {
     expect(avaliarRegistro(HOJE, feito, HOJE)).toBeNull()
     expect(avaliarRegistro(HOJE, agenda({ [HOJE]: { folga: true } }), HOJE)).toBeNull()
     expect(avaliarRegistro(HOJE, { rotinas: [], ajustes: {}, treinos: [] }, HOJE)).toBeNull()
+  })
+})
+
+describe('proximoTreino', () => {
+  it('é o de hoje enquanto não for feito, e depois o seguinte', () => {
+    expect(proximoTreino(agenda(), HOJE)).toMatchObject({ chave: HOJE, nome: 'Pernas' })
+    const feito = agenda({ [HOJE]: { ...pernas, workoutId: 't1' } }, [{ id: 't1', chave: HOJE }])
+    expect(proximoTreino(feito, HOJE)).toMatchObject({ chave: '2026-07-20', nome: 'Costas' })
+  })
+
+  it('pula os dias de folga, até a mais longa permitida', () => {
+    const folga = Object.fromEntries(listarDias(HOJE, somarDias(HOJE, 59)).map((chave) => [chave, { folga: true }]))
+    const todoDia = { rotinas: [{ desde: HOJE, dias: { 0: costas, 1: costas, 2: costas, 3: costas, 4: costas, 5: costas, 6: costas } }], ajustes: folga, treinos: [] }
+    expect(proximoTreino(todoDia, HOJE)).toMatchObject({ chave: somarDias(HOJE, 60) })
+  })
+
+  it('é nulo sem nada agendado', () => {
+    expect(proximoTreino({ rotinas: [], ajustes: {}, treinos: [] }, HOJE)).toBeNull()
   })
 })
 
