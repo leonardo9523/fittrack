@@ -1,10 +1,12 @@
 import { db, auth } from './firebase-config.js';
-import { collection, getDocs, query, doc, setDoc, Timestamp, getDoc, deleteDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
+import { collection, getDocs, query, doc, setDoc, Timestamp, getDoc, deleteDoc, updateDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
 import { parseCustomDate, generateWorkoutId, validarData } from './regras/datas.js';
 import { montarExercicios, validarExercicios, lerNumeroDeSeries, filtrarExercicios } from './regras/treino.js';
 import { montarExerciciosFavoritos } from './regras/favoritos.js';
 import { confirmarFavorito } from './favoritos.js';
+import { escolherTreinoAgendado, marcarFeitoNoLote } from './agenda_dados.js';
+import { chaveDoDia } from './regras/agenda.js';
 
 
 // Função principal assíncrona para organizar o código
@@ -368,8 +370,13 @@ async function main() {
                 }
             }
 
-            // Salva os dados no Firestore
-            await setDoc(workoutDocRef, workoutData);
+            const agendado = await escolherTreinoAgendado(currentUser.uid, jsDate);
+
+            // Salva o treino e a marcação na agenda juntos, para nunca ficar só um dos dois
+            const lote = writeBatch(db);
+            lote.set(workoutDocRef, workoutData);
+            if (agendado) marcarFeitoNoLote(lote, currentUser.uid, chaveDoDia(jsDate), agendado, workoutId);
+            await lote.commit();
 
             console.log("Rotina salva:", rotina);
             

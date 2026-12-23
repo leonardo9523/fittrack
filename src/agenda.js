@@ -1,9 +1,10 @@
 import { auth } from './firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
-import { agendarDia, carregarAgenda, carregarFavoritos, definirFolga, liberarDia, salvarRotina, voltarParaRotina } from './agenda_dados.js';
-import { chaveDoDia, dataDaChave, limitesDoMes, montarMes, montarRotina, rotinaEmVigor, validarAgendamento, validarPeriodoDeFolga } from './regras/agenda.js';
+import { agendarDia, carregarAgenda, carregarFavoritos, definirFolga, desmarcarFeito, liberarDia, marcarFeito, salvarRotina, voltarParaRotina } from './agenda_dados.js';
+import { chaveDoDia, dataDaChave, descreverResumo, limitesDoMes, montarMes, montarRotina, resumirMes, rotinaEmVigor, validarAgendamento, validarPeriodoDeFolga } from './regras/agenda.js';
 
 const SITUACOES = {
+    feito: { icone: 'check_circle', texto: 'Feito' },
     agendado: { icone: 'event', texto: 'Agendado' },
     perdido: { icone: 'event_busy', texto: 'Perdido' },
     folga: { icone: 'beach_access', texto: 'Folga' },
@@ -14,6 +15,7 @@ const DIAS_DA_SEMANA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sex
 const porId = (id) => document.getElementById(id);
 const calendario = porId("calendario");
 const lblMes = porId("lblMes");
+const lblResumo = porId("lblResumo");
 const painelDia = porId("painelDia");
 const formDia = porId("formDia");
 const formRotina = porId("formRotina");
@@ -24,7 +26,7 @@ const hoje = chaveDoDia(new Date());
 let mesExibido = new Date(dataDaChave(hoje).getFullYear(), dataDaChave(hoje).getMonth(), 1);
 let uid = null;
 let favoritos = [];
-let agenda = { rotinas: [], ajustes: {} };
+let agenda = { rotinas: [], ajustes: {}, treinos: [] };
 let dias = [];
 let selecionado = hoje;
 let ultimaCarga = 0;
@@ -60,12 +62,14 @@ async function carregarMes() {
         agenda = carregada;
         dias = montarMes(mesExibido.getFullYear(), mesExibido.getMonth(), agenda, hoje);
         if (selecionado < inicio || selecionado > fim) selecionado = hoje >= inicio && hoje <= fim ? hoje : inicio;
+        lblResumo.textContent = descreverResumo(resumirMes(dias));
         exibirCalendario();
         exibirDia();
     } catch (error) {
         console.error("Erro ao carregar a agenda:", error);
         if (carga !== ultimaCarga) return;
         painelDia.hidden = true;
+        lblResumo.textContent = '';
         calendario.replaceChildren(criar('p', 'text-light agenda-aviso', 'Ocorreu um erro ao carregar a agenda.'));
     }
 }
@@ -80,9 +84,12 @@ function exibirCalendario() {
         if (i === 0) botao.style.gridColumnStart = dataDaChave(dia.chave).getDay() + 1;
         if (dia.chave === hoje) botao.setAttribute('aria-current', 'date');
         botao.setAttribute('aria-pressed', String(dia.chave === selecionado));
-        botao.setAttribute('aria-label', [dataPorExtenso(dia.chave), texto, dia.nome].filter(Boolean).join(', '));
+        botao.setAttribute('aria-label', [dataPorExtenso(dia.chave), texto, dia.nome, dia.extras.length && 'Treino extra'].filter(Boolean).join(', '));
         botao.append(criar('span', 'agenda-numero', String(i + 1)));
-        if (icone) botao.append(criarIcone(icone));
+        const icones = criar('span', 'agenda-icones');
+        if (icone) icones.append(criarIcone(icone));
+        if (dia.extras.length) icones.append(criarIcone('add_circle'));
+        botao.append(icones);
         if (dia.nome && dia.situacao !== 'folga') botao.append(criar('span', 'agenda-nome', dia.nome));
         botao.addEventListener('click', () => {
             selecionado = dia.chave;
@@ -100,7 +107,7 @@ function exibirDia() {
     porId("lblDia").textContent = dataPorExtenso(dia.chave);
     porId("lblSituacao").textContent = dia.nome ? `${texto}: ${dia.nome}` : texto;
 
-    const editavel = dia.chave >= hoje && dia.situacao !== 'folga';
+    const editavel = dia.chave >= hoje && !['folga', 'feito'].includes(dia.situacao);
     formDia.hidden = !editavel;
     porId("txtNomeDia").value = dia.nome || '';
     preencherFavoritos(porId("selFavoritoDia"), dia.favorito);
@@ -108,6 +115,13 @@ function exibirDia() {
     porId("btnLiberarDia").hidden = !dia.nome;
     porId("btnVoltarRotina").hidden = !dia.ajustado;
     porId("btnRemoverFolgaDia").hidden = dia.situacao !== 'folga';
+    porId("btnMarcarFeito").hidden = !(dia.extras.length && ['agendado', 'perdido'].includes(dia.situacao));
+    porId("btnDesmarcarFeito").hidden = dia.situacao !== 'feito';
+    porId("treinosDoDia").replaceChildren(...[dia.workoutId, ...dia.extras].filter(Boolean).map((id) => {
+        const link = criar('a', 'btn btn-outline-light', id === dia.workoutId ? 'Ver treino' : 'Ver treino extra');
+        link.href = `treino.html?workoutId=${encodeURIComponent(id)}`;
+        return link;
+    }));
 }
 
 function exibirRotina() {
@@ -175,6 +189,12 @@ formDia.addEventListener('submit', (event) => {
 porId("btnLiberarDia").addEventListener('click', () => gravar(() => liberarDia(uid, selecionado)));
 porId("btnVoltarRotina").addEventListener('click', () => gravar(() => voltarParaRotina(uid, selecionado)));
 porId("btnRemoverFolgaDia").addEventListener('click', () => gravar(() => definirFolga(uid, selecionado, selecionado, false)));
+
+porId("btnMarcarFeito").addEventListener('click', () => {
+    const dia = dias.find(({ chave }) => chave === selecionado);
+    gravar(() => marcarFeito(uid, dia, dia.extras[0]));
+});
+porId("btnDesmarcarFeito").addEventListener('click', () => gravar(() => desmarcarFeito(uid, selecionado)));
 
 porId("btnEditarRotina").addEventListener('click', () => {
     exibirRotina();

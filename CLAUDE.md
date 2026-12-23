@@ -45,7 +45,7 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 | `rotina_treino.html` | `rotina_treino.js` | Formulário de registro; com `?title=` abre um favorito |
 | `treino.html?workoutId=` | `treino.js` | Detalhe: editar/deletar exercício, favoritar/deletar treino |
 | `historico.html` | `historico.js` | Todos os treinos |
-| `agenda.html` | `agenda.js` | Calendário, rotina semanal e folgas |
+| `agenda.html` | `agenda.js` | Calendário, rotina semanal, folgas e resumo do mês |
 | `usuario.html` | `usuario.js` | Alterar senha e deletar conta |
 | `dashboard.html` | `dashboard.js` | Inacabada, com dados fixos. **Fora do escopo de testes** |
 
@@ -61,7 +61,7 @@ usuarios/{uid}                             { email, criadoEm }
 usuarios/{uid}/workouts/{workoutId}        { date, performedExercises: [{ order, titulo, sets: [{ weight, reps }] }] }
 usuarios/{uid}/favoriteWorkouts/{título}   { title, exercises: [{ order, titulo }] }
 usuarios/{uid}/rotinas/{aaaa-MM-dd}        { dias: { "1": { nome, favorito } } }   # vale a partir da data; 0 = domingo
-usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga }        # só dias que fogem da rotina
+usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga, workoutId }   # só dias que fogem da rotina ou foram feitos
 ```
 
 `workoutId` são os dígitos da data (`dd/MM/yyyy HH:mm` → `ddMMyyyyHHmm`). O título do favorito é o ID do documento.
@@ -90,6 +90,11 @@ usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga }     
 - Mudar a rotina vale de hoje em diante: os dias passados não mudam, e os ajustes em datas futuras são mantidos.
 - Só é possível agendar, trocar ou liberar de hoje em diante. Folga também vale para dias passados, em períodos de até 60 dias, e removê-la devolve o que estava agendado.
 - Um dia agendado sem treino só vira perdido no dia seguinte.
+- Ao registrar em um dia agendado, o app pergunta se é o treino previsto. Só com a confirmação o dia vira feito (`workoutId`); senão, o treino é extra e o dia continua pendente.
+- Ao registrar em um dia livre, o app oferece remarcar o treino perdido mais recente dos 7 dias anteriores: o dia original fica livre e o treino conta uma vez.
+- Treino e marcação são gravados no mesmo lote. Deletar o treino desfaz a marcação.
+- Se a agenda não puder ser lida, o app avisa e salva o treino como extra: a agenda nunca impede o registro.
+- O resumo do mês conta feitos sobre feitos mais perdidos. Hoje só entra depois de feito; folgas e extras não entram na porcentagem.
 
 **Conta**
 - Senha com no mínimo 6 caracteres.
@@ -111,7 +116,7 @@ Nenhuma no momento. Ao encontrar uma, registre-a aqui com o teste em `it.skip` o
 
 **E2E** (`cypress/e2e/`)
 
-- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico`, `agenda` (calendário, rotina e folga) e `usuario`.
+- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico`, `agenda` (calendário, rotina e folga), `agenda_treino` (treino feito e remarcação) e `usuario`.
 - Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.
 - Mantenha os arquivos com até uns 15 testes ativos: com muitos testes seguidos, o navegador do Cypress já travou por falta de memória.
 - `Cypress.env()` não existe mais: leia variáveis com `cy.env([...])`, como no `before` de `commands.js`.

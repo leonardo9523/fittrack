@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  chaveDoDia, limitesDoMes, listarDias, montarDia, montarMes, montarRotina, rotinaEmVigor, somarDias,
+  avaliarRegistro, chaveDoDia, descreverResumo, limitesDoMes, listarDias, montarDia, montarMes, montarRotina, resumirMes,
+  rotinaEmVigor, somarDias,
   validarAgendamento, validarPeriodoDeFolga
 } from '../../src/regras/agenda.js'
 
@@ -8,7 +9,7 @@ const HOJE = '2026-07-15' // quarta-feira
 const costas = { nome: 'Costas', favorito: null }
 const pernas = { nome: 'Pernas', favorito: 'Treino B' }
 const rotinas = [{ desde: '2026-07-01', dias: { 1: costas, 3: pernas } }] // segunda e quarta
-const agenda = (ajustes = {}) => ({ rotinas, ajustes })
+const agenda = (ajustes = {}, treinos = []) => ({ rotinas, ajustes, treinos })
 
 describe('chaves dos dias', () => {
   it('usa o dia local, mesmo perto da meia-noite', () => {
@@ -45,7 +46,9 @@ describe('rotinaEmVigor', () => {
 
 describe('montarDia', () => {
   it('hoje continua agendado; só ontem vira perdido', () => {
-    expect(montarDia(HOJE, agenda(), HOJE)).toEqual({ chave: HOJE, situacao: 'agendado', ...pernas, ajustado: false })
+    expect(montarDia(HOJE, agenda(), HOJE)).toEqual({
+      chave: HOJE, situacao: 'agendado', ...pernas, ajustado: false, workoutId: null, extras: []
+    })
     expect(montarDia(HOJE, agenda(), '2026-07-16').situacao).toBe('perdido')
   })
 
@@ -66,9 +69,79 @@ describe('montarDia', () => {
   })
 })
 
+describe('treino feito', () => {
+  const treino = { id: 't1', chave: '2026-07-13' }
+
+  it('o dia é feito quando o treino marcado existe', () => {
+    const ajustes = { '2026-07-13': { ...costas, workoutId: 't1' } }
+    expect(montarDia('2026-07-13', agenda(ajustes, [treino]), HOJE)).toMatchObject({ situacao: 'feito', nome: 'Costas', workoutId: 't1', extras: [] })
+    expect(montarDia('2026-07-13', agenda(ajustes), HOJE)).toMatchObject({ situacao: 'perdido', workoutId: null })
+  })
+
+  it('treino não marcado é extra e não cumpre o dia', () => {
+    expect(montarDia('2026-07-13', agenda({}, [treino]), HOJE)).toMatchObject({ situacao: 'perdido', extras: ['t1'] })
+  })
+
+  it('o que foi feito continua feito mesmo com folga no período', () => {
+    const ajustes = { '2026-07-13': { ...costas, workoutId: 't1', folga: true } }
+    expect(montarDia('2026-07-13', agenda(ajustes, [treino]), HOJE).situacao).toBe('feito')
+  })
+})
+
+describe('resumo do mês', () => {
+  it('hoje só entra na conta depois de feito', () => {
+    const treinos = [{ id: 't1', chave: '2026-07-13' }, { id: 't2', chave: '2026-07-14' }]
+    const ajustes = { '2026-07-13': { ...costas, workoutId: 't1' }, '2026-07-08': { folga: true } }
+    // Passados: 1 e 6 perdidos, 8 de folga, 13 feito. Pela frente: 15, 20, 22, 27 e 29
+    const resumo = resumirMes(montarMes(2026, 6, agenda(ajustes, treinos), HOJE))
+    expect(resumo).toEqual({ feitos: 1, previstos: 3, porcentagem: 33, pelaFrente: 5, extras: 1 })
+    expect(descreverResumo(resumo)).toBe('1 de 3 feitos até hoje (33%) · 5 pela frente · 1 extra')
+  })
+
+  it('mês encerrado não diz "até hoje"', () => {
+    expect(descreverResumo({ feitos: 8, previstos: 10, porcentagem: 80, pelaFrente: 0, extras: 2 })).toBe('8 de 10 feitos (80%) · 2 extras')
+  })
+
+  it('mês sem nada agendado não divide por zero', () => {
+    const resumo = resumirMes(montarMes(2026, 5, agenda(), HOJE))
+    expect(resumo.porcentagem).toBeNull()
+    expect(descreverResumo(resumo)).toBe('Nenhum treino agendado neste mês.')
+  })
+})
+
+describe('avaliarRegistro', () => {
+  it('em dia agendado, pergunta se é o treino previsto, mesmo em data passada', () => {
+    expect(avaliarRegistro(HOJE, agenda(), HOJE)).toEqual({
+      origem: HOJE, ...pernas, pergunta: '"Pernas" está agendado para este dia. Este é o treino previsto?'
+    })
+    expect(avaliarRegistro('2026-07-13', agenda(), HOJE)).toMatchObject({ origem: '2026-07-13', nome: 'Costas' })
+  })
+
+  it('em dia livre, oferece remarcar o perdido mais recente', () => {
+    expect(avaliarRegistro('2026-07-14', agenda(), HOJE)).toEqual({
+      origem: '2026-07-13',
+      ...costas,
+      pergunta: '"Costas" ficou pendente (segunda-feira, 13 de julho). Este é esse treino? Se confirmar, ele será remarcado para o dia deste registro.'
+    })
+  })
+
+  it('só remarca treinos dos últimos 7 dias', () => {
+    const umDia = { rotinas: [], ajustes: { '2026-07-07': costas }, treinos: [] }
+    expect(avaliarRegistro('2026-07-14', umDia, HOJE)).toMatchObject({ origem: '2026-07-07' })
+    expect(avaliarRegistro('2026-07-15', umDia, HOJE)).toBeNull()
+  })
+
+  it('não pergunta em dia já feito, em folga ou sem nada pendente', () => {
+    const feito = agenda({ [HOJE]: { ...pernas, workoutId: 't1' } }, [{ id: 't1', chave: HOJE }])
+    expect(avaliarRegistro(HOJE, feito, HOJE)).toBeNull()
+    expect(avaliarRegistro(HOJE, agenda({ [HOJE]: { folga: true } }), HOJE)).toBeNull()
+    expect(avaliarRegistro(HOJE, { rotinas: [], ajustes: {}, treinos: [] }, HOJE)).toBeNull()
+  })
+})
+
 describe('montarMes', () => {
   it('trocar a rotina no meio do mês não muda os dias passados', () => {
-    const trocada = { rotinas: [...rotinas, { desde: HOJE, dias: { 1: pernas } }], ajustes: {} }
+    const trocada = { rotinas: [...rotinas, { desde: HOJE, dias: { 1: pernas } }], ajustes: {}, treinos: [] }
     const dias = montarMes(2026, 6, trocada, HOJE)
     expect(dias).toHaveLength(31)
     expect(dias.filter(({ nome }) => nome).map(({ chave, nome, situacao }) => [chave.slice(8), nome, situacao])).toEqual([

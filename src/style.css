@@ -145,6 +145,14 @@ body > .container {
   border-color: #fff;
 }
 
+.agenda-icones {
+  display: flex;
+}
+
+.agenda-feito {
+  background-color: #146c43;
+}
+
 .agenda-agendado {
   background-color: #084298;
 }
