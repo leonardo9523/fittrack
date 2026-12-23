@@ -153,8 +153,8 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 
 ## CI
 
-- Push na `main` (`firebase-hosting-merge.yml`): roda o Cypress no Electron com emuladores (não troque para Chrome: veja a incompatibilidade em "Comandos") e grava no Cypress Cloud. Apesar do nome, **não faz deploy**.
-- Pull request (`firebase-hosting-pull-request.yml`): faz build e deploy de preview; **não roda os testes**.
+- Push na `main` (`firebase-hosting-merge.yml`): roda os unitários e depois o Cypress no Electron com emuladores (não troque para Chrome: veja a incompatibilidade em "Comandos") e grava no Cypress Cloud. Apesar do nome, **não faz deploy**.
+- Pull request (`firebase-hosting-pull-request.yml`): roda os unitários, faz build e deploy de preview; **não roda os E2E**.
 
 ## Regras de segurança do Firestore
 
