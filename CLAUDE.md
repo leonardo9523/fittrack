@@ -30,7 +30,7 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 - O app só usa emuladores quando o hostname é exatamente `localhost`. **Em `127.0.0.1` ele acessa o Firebase real**, então os testes devem sempre visitar `http://localhost:5173`.
 - Não execute specs em paralelo contra os mesmos emuladores: a limpeza de um apaga os dados do outro.
 - No Windows, `firebase emulators:exec` usa `cmd.exe`; `&` não coloca processos em segundo plano.
-- O Cypress 16 exige Node 22, 24 ou 26+. Os testes rodam no Electron (padrão), que está obsoleto e será removido em uma versão futura.
+- O Cypress 16 exige Node 22, 24 ou 26+. Os testes rodam no Chrome (`defaultBrowser` no `cypress.config.js`), que precisa estar instalado; o Electron está obsoleto e será removido em uma versão futura.
 - Não há lint.
 
 ## Arquitetura
@@ -137,7 +137,7 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 
 ## CI
 
-- Push na `main` e pull request (`firebase-hosting-merge.yml`, workflow "Testes"): roda os unitários e depois o Cypress no Electron com emuladores e grava no Cypress Cloud. Apesar do nome, **não faz deploy**.
+- Push na `main` e pull request (`firebase-hosting-merge.yml`, workflow "Testes"): roda os unitários e depois o Cypress no Chrome com emuladores e grava no Cypress Cloud. Apesar do nome, **não faz deploy**.
 - Pull request (`firebase-hosting-pull-request.yml`): roda os unitários, faz build e deploy de preview.
 - Quando um E2E falha, as telas ficam no artefato `telas-de-erro` da execução.
 - **Falha intermitente conhecida:** em 2026-12-22, um teste de `treino_detalhe` falhou uma vez no CI porque o exercício não apareceu em 15 s, e passou ao repetir. A causa não foi encontrada em cerca de 700 repetições. Se voltar, veja o artefato antes de repetir a execução.
