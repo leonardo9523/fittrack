@@ -58,7 +58,7 @@ describe('Login', () => {
     cy.get('@alerta').should('have.been.calledOnceWith', 'Por favor, preencha todos os campos.')
   })
 
-  const paginasInternas = ['registrar_novo_treino', 'rotina_treino', 'treino', 'historico', 'agenda', 'usuario']
+  const paginasInternas = ['registrar_novo_treino', 'rotina_treino', 'treino', 'historico', 'agenda', 'dashboard', 'usuario']
   paginasInternas.forEach((pagina) => {
     it(`${pagina}.html sem login redireciona para o login`, () => {
       cy.visit(`/${pagina}.html`)

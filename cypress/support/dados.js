@@ -91,6 +91,18 @@ export const selectors = {
     liberarDia: '#btnLiberarDia',
     voltarRotina: '#btnVoltarRotina'
   },
+  // Dashboard (dashboard.html). Os valores dos gráficos ficam também em tabela
+  dashboard: {
+    conteudo: '#conteudo',
+    total: '#lblTotal',
+    sequencia: '#lblSequencia',
+    maiorSequencia: '#lblMaiorSequencia',
+    agendaMes: '#lblAgendaMes',
+    detalheAgendaMes: '#lblDetalheAgendaMes',
+    agendados: '#lblAgendados',
+    frequencia: '#graficoFrequencia',
+    volume: '#graficoVolume'
+  },
   // Detalhe do treino (treino.html)
   detail: {
     exerciseBlock: '.exercise-block',

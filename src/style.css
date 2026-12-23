@@ -183,3 +183,55 @@ body > .container {
     min-height: 56px;
   }
 }
+
+/* Dashboard */
+.numero-titulo {
+  margin: 0;
+  color: #adb5bd;
+  font-size: 1rem;
+}
+
+.numero-valor {
+  margin: 0;
+  font-size: clamp(1.4rem, 6vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.grafico {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+
+.grafico text {
+  fill: #adb5bd;
+  font-size: 12px;
+}
+
+.grafico-detalhe {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.grafico-linha {
+  stroke: #495057;
+}
+
+.grafico-destaque {
+  fill: #343a40;
+}
+
+.grafico-barra {
+  fill: #338ced;
+}
+
+.grafico-barra-atual {
+  fill-opacity: 0.4;
+  stroke: #338ced;
+  stroke-width: 1.5;
+}
+
+.grafico-tabela summary {
+  color: #adb5bd;
+}

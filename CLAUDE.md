@@ -47,9 +47,10 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 | `historico.html` | `historico.js` | Todos os treinos |
 | `agenda.html` | `agenda.js` | Calendário, rotina semanal, folgas e resumo do mês |
 | `usuario.html` | `usuario.js` | Alterar senha e deletar conta |
-| `dashboard.html` | `dashboard.js` | Inacabada, com dados fixos. **Fora do escopo de testes** |
+| `dashboard.html` | `dashboard.js` | Números do histórico e gráficos de frequência e volume, com escolha de período |
 
 - As regras puras (datas, agenda, montagem de treinos e favoritos, validação de senha, mensagens de erro) ficam em `src/regras/`. Esses módulos não acessam DOM nem Firebase: recebem e devolvem valores. As páginas leem a tela, chamam as regras e gravam. `src/favoritos.js` reúne a conferência de favoritos usada pelo registro e pelo detalhe, e `src/agenda_dados.js` reúne as leituras e gravações da agenda.
+- Os gráficos são SVG próprio (`src/grafico.js`), sem biblioteca. Cada um repete os valores em uma tabela, que é o que os testes conferem.
 - O SDK do Firebase é importado da CDN (gstatic), não do pacote npm. Bootstrap e o datepicker (Tempus Dominus) também vêm de CDN, então os testes precisam de internet.
 - `global.js` cuida do e-mail no menu, do logout e do redirecionamento sem login, mas `registrar_novo_treino.html` não o carrega: `registrar_novo_treino.js` faz o mesmo por conta própria.
 
@@ -97,6 +98,14 @@ usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga, worko
 - A tela inicial mostra o treino de hoje enquanto não for feito, com "Começar", e depois o próximo. Se a agenda falhar, o cartão não aparece e o resto da tela funciona.
 - O resumo do mês conta feitos sobre feitos mais perdidos. Hoje só entra depois de feito; folgas e extras não entram na porcentagem.
 
+**Dashboard**
+- Só lê os dados: não grava nada. Todos os treinos e a agenda são lidos uma vez, ao abrir.
+- O período (1 mês, 3 meses, 1 ano ou tudo) vale para os gráficos; os números do topo usam o histórico inteiro.
+- Semana de domingo a sábado. As barras são semanas em 1 e 3 meses e meses em 1 ano e tudo; as vazias continuam no gráfico, e a atual aparece como em andamento.
+- Sequência: semanas seguidas com pelo menos um treino. A semana atual sem treino não a quebra.
+- Volume: soma de carga × repetições. Peso corporal (carga 0) não soma, e séries inválidas de treinos antigos são ignoradas.
+- Os agendados feitos no período só aparecem se havia algo agendado. Se a agenda falhar, o resto da página funciona.
+
 **Conta**
 - Senha com no mínimo 6 caracteres.
 - Deletar a conta deve apagar tudo: login, documento do usuário, treinos, favoritos e agenda. Subcoleção nova em `usuarios/{uid}` precisa entrar em `usuario.js`.
@@ -117,7 +126,7 @@ Nenhuma no momento. Ao encontrar uma, registre-a aqui com o teste em `it.skip` o
 
 **E2E** (`cypress/e2e/`)
 
-- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico`, `agenda` (calendário, rotina e folga), `agenda_treino` (treino feito e remarcação), `agenda_inicio` (cartão da tela inicial) e `usuario`.
+- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico`, `agenda` (calendário, rotina e folga), `agenda_treino` (treino feito e remarcação), `agenda_inicio` (cartão da tela inicial), `dashboard` e `usuario`.
 - Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.
 - Mantenha os arquivos com até uns 15 testes ativos: com muitos testes seguidos, o navegador do Cypress já travou por falta de memória.
 - `Cypress.env()` não existe mais: leia variáveis com `cy.env([...])`, como no `before` de `commands.js`.
