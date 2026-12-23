@@ -1,19 +1,25 @@
 import { db } from './firebase-config.js';
-import { collection, deleteField, doc, documentId, getDocs, query, setDoc, where, writeBatch } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
-import { listarDias } from './regras/agenda.js';
+import { collection, deleteField, doc, documentId, getDocs, query, setDoc, Timestamp, where, writeBatch } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
+import { avaliarRegistro, chaveDoDia, dataDaChave, DIAS_PARA_REMARCAR, listarDias, somarDias } from './regras/agenda.js';
 
 const colecao = (uid, nome) => collection(db, "usuarios", uid, nome);
 const documentoDoDia = (uid, chave) => doc(db, "usuarios", uid, "agenda", chave);
 
 // Lê a agenda entre dois dias, no formato usado por regras/agenda.js
 export async function carregarAgenda(uid, inicio, fim) {
-    const [rotinas, ajustes] = await Promise.all([
+    const [rotinas, ajustes, treinos] = await Promise.all([
         getDocs(colecao(uid, "rotinas")),
-        getDocs(query(colecao(uid, "agenda"), where(documentId(), ">=", inicio), where(documentId(), "<=", fim)))
+        getDocs(query(colecao(uid, "agenda"), where(documentId(), ">=", inicio), where(documentId(), "<=", fim))),
+        getDocs(query(
+            colecao(uid, "workouts"),
+            where("date", ">=", Timestamp.fromDate(dataDaChave(inicio))),
+            where("date", "<", Timestamp.fromDate(dataDaChave(somarDias(fim, 1))))
+        ))
     ]);
     return {
         rotinas: rotinas.docs.map((rotina) => ({ desde: rotina.id, dias: rotina.data().dias })),
-        ajustes: Object.fromEntries(ajustes.docs.map((ajuste) => [ajuste.id, ajuste.data()]))
+        ajustes: Object.fromEntries(ajustes.docs.map((ajuste) => [ajuste.id, ajuste.data()])),
+        treinos: treinos.docs.map((treino) => ({ id: treino.id, chave: chaveDoDia(treino.data().date.toDate()) }))
     };
 }
 
@@ -45,5 +51,47 @@ export function definirFolga(uid, inicio, fim, folga) {
     listarDias(inicio, fim).forEach((chave) => {
         lote.set(documentoDoDia(uid, chave), { folga: folga ? true : deleteField() }, { merge: true });
     });
+    return lote.commit();
+}
+
+// Pergunta ao usuário se o treino que ele vai registrar é um dos agendados. Devolve o agendado ou null.
+// A agenda nunca impede o registro: se ela falhar, o treino é salvo como extra
+export async function escolherTreinoAgendado(uid, data) {
+    const chave = chaveDoDia(data);
+    try {
+        const agenda = await carregarAgenda(uid, somarDias(chave, -DIAS_PARA_REMARCAR), chave);
+        const agendado = avaliarRegistro(chave, agenda, chaveDoDia(new Date()));
+        return agendado && confirm(agendado.pergunta) ? agendado : null;
+    } catch (error) {
+        console.error("Erro ao consultar a agenda:", error);
+        alert("Não foi possível consultar a agenda. O treino será salvo sem marcar o dia como feito.");
+        return null;
+    }
+}
+
+// Inclui no lote a marcação do dia como feito. Se o treino era de outro dia, aquele fica livre
+export function marcarFeitoNoLote(lote, uid, chave, { origem, nome, favorito }, workoutId) {
+    lote.set(documentoDoDia(uid, chave), { nome, favorito, workoutId, livre: deleteField() }, { merge: true });
+    if (origem !== chave) {
+        lote.set(documentoDoDia(uid, origem), { livre: true, nome: deleteField(), favorito: deleteField() }, { merge: true });
+    }
+}
+
+export function marcarFeito(uid, { chave, nome, favorito }, workoutId) {
+    const lote = writeBatch(db);
+    marcarFeitoNoLote(lote, uid, chave, { origem: chave, nome, favorito }, workoutId);
+    return lote.commit();
+}
+
+export function desmarcarFeito(uid, chave) {
+    return setDoc(documentoDoDia(uid, chave), { workoutId: deleteField() }, { merge: true });
+}
+
+// Apaga o treino e desfaz a marcação do dia que ele cumpria
+export async function deletarTreinoDaAgenda(uid, workoutId) {
+    const marcados = await getDocs(query(colecao(uid, "agenda"), where("workoutId", "==", workoutId)));
+    const lote = writeBatch(db);
+    lote.delete(doc(db, "usuarios", uid, "workouts", workoutId));
+    marcados.forEach((dia) => lote.update(dia.ref, { workoutId: deleteField() }));
     return lote.commit();
 }

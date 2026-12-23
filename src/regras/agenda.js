@@ -2,10 +2,12 @@
 // Em ordem alfabética elas ficam em ordem de data, por isso são comparadas como texto.
 //
 // rotinas: [{ desde, dias: { "1": { nome, favorito } } }], com 0 = domingo
-// ajustes: { [chave]: { nome, favorito, livre, folga } }, só dos dias que fogem da rotina
+// ajustes: { [chave]: { nome, favorito, livre, folga, workoutId } }, só dos dias que fogem da rotina ou foram feitos
+// treinos: [{ id, chave }], os treinos registrados
 
 const MAX_NOME = 40;
 const MAX_DIAS_DE_FOLGA = 60;
+export const DIAS_PARA_REMARCAR = 7;
 
 const doisDigitos = (numero) => String(numero).padStart(2, '0');
 
@@ -39,19 +41,25 @@ export function treinoPrevisto(chave, rotinas, ajuste = {}) {
     return previsto ? { nome: previsto.nome, favorito: previsto.favorito || null } : null;
 }
 
-// situacao: 'agendado' (hoje ou futuro), 'perdido', 'folga' ou 'livre'
-export function montarDia(chave, { rotinas, ajustes }, hoje) {
+// situacao: 'feito', 'agendado' (hoje ou futuro), 'perdido', 'folga' ou 'livre'
+// extras: IDs dos treinos do dia que não correspondem ao agendado
+export function montarDia(chave, { rotinas, ajustes, treinos }, hoje) {
     const ajuste = ajustes[chave] || {};
     const previsto = treinoPrevisto(chave, rotinas, ajuste);
+    const doDia = treinos.filter((treino) => treino.chave === chave).map(({ id }) => id);
+    const workoutId = previsto && doDia.includes(ajuste.workoutId) ? ajuste.workoutId : null;
     let situacao = 'livre';
-    if (ajuste.folga) situacao = 'folga';
+    if (workoutId) situacao = 'feito';
+    else if (ajuste.folga) situacao = 'folga';
     else if (previsto) situacao = chave < hoje ? 'perdido' : 'agendado';
     return {
         chave,
         situacao,
         nome: previsto ? previsto.nome : null,
         favorito: previsto ? previsto.favorito : null,
-        ajustado: Boolean(ajuste.livre || ajuste.nome)
+        ajustado: Boolean(ajuste.livre || ajuste.nome),
+        workoutId,
+        extras: doDia.filter((id) => id !== workoutId)
     };
 }
 
@@ -63,6 +71,51 @@ export function limitesDoMes(ano, mes) {
 export function montarMes(ano, mes, agenda, hoje) {
     const { inicio, fim } = limitesDoMes(ano, mes);
     return listarDias(inicio, fim).map((chave) => montarDia(chave, agenda, hoje));
+}
+
+// Hoje só entra na conta depois de feito, por isso previstos soma só feitos e perdidos
+export function resumirMes(dias) {
+    const contar = (situacao) => dias.filter((dia) => dia.situacao === situacao).length;
+    const feitos = contar('feito');
+    const previstos = feitos + contar('perdido');
+    return {
+        feitos,
+        previstos,
+        porcentagem: previstos ? Math.round((feitos / previstos) * 100) : null,
+        pelaFrente: contar('agendado'),
+        extras: dias.reduce((total, { extras }) => total + extras.length, 0)
+    };
+}
+
+export function descreverResumo({ feitos, previstos, porcentagem, pelaFrente, extras }) {
+    const partes = [];
+    if (previstos) partes.push(`${feitos} de ${previstos} ${previstos === 1 ? 'feito' : 'feitos'}${pelaFrente ? ' até hoje' : ''} (${porcentagem}%)`);
+    if (pelaFrente) partes.push(`${pelaFrente} pela frente`);
+    if (extras) partes.push(`${extras} ${extras === 1 ? 'extra' : 'extras'}`);
+    return partes.join(' · ') || 'Nenhum treino agendado neste mês.';
+}
+
+// Decide a que treino agendado um registro pode corresponder: o do próprio dia ou, em dia livre,
+// o perdido mais recente. Devolve { origem, nome, favorito, pergunta } ou null se não houver o que perguntar
+export function avaliarRegistro(chave, agenda, hoje) {
+    const { situacao, nome, favorito } = montarDia(chave, agenda, hoje);
+    if (situacao === 'agendado' || situacao === 'perdido') {
+        return { origem: chave, nome, favorito, pergunta: `"${nome}" está agendado para este dia. Este é o treino previsto?` };
+    }
+    if (situacao !== 'livre') return null;
+    for (let i = 1; i <= DIAS_PARA_REMARCAR; i++) {
+        const dia = montarDia(somarDias(chave, -i), agenda, hoje);
+        if (dia.situacao === 'perdido') {
+            const data = dataDaChave(dia.chave).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+            return {
+                origem: dia.chave,
+                nome: dia.nome,
+                favorito: dia.favorito,
+                pergunta: `"${dia.nome}" ficou pendente (${data}). Este é esse treino? Se confirmar, ele será remarcado para o dia deste registro.`
+            };
+        }
+    }
+    return null;
 }
 
 // As funções de validação devolvem a mensagem de erro ou null
