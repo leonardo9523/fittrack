@@ -6,8 +6,6 @@ module.exports = defineConfig({
     baseUrl: "http://localhost:5173",
     // O Firestore responde devagar através do proxy do Cypress; 4s (padrão) causa falhas falsas
     defaultCommandTimeout: 15000,
-    // Evita que o navegador trave por falta de memória em arquivos com muitos testes
-    experimentalMemoryManagement: true,
   },
   projectId: "kogi6x",
 });

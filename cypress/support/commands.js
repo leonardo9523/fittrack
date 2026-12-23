@@ -4,7 +4,18 @@ const AUTH_URL = 'http://127.0.0.1:9099'
 const FIRESTORE_URL = 'http://127.0.0.1:8080'
 const OWNER = { Authorization: 'Bearer owner' } // ignora as security rules no emulador
 
-const projectId = () => Cypress.env('VITE_FIREBASE_PROJECT_ID')
+// Valores de cypress.env.json (ou CYPRESS_* no CI), lidos uma vez por arquivo de teste
+const VARIAVEIS = ['VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_PROJECT_ID']
+let ambiente = {}
+before(() => {
+  cy.env(VARIAVEIS).then((valores) => {
+    const faltando = VARIAVEIS.filter((nome) => !valores[nome])
+    if (faltando.length) throw new Error(`Defina em cypress.env.json: ${faltando.join(', ')}`)
+    ambiente = valores
+  })
+})
+
+const projectId = () => ambiente.VITE_FIREBASE_PROJECT_ID
 const documentosUrl = (caminho) =>
   `${FIRESTORE_URL}/v1/projects/${projectId()}/databases/(default)/documents/${caminho}`
 
@@ -68,7 +79,7 @@ Cypress.Commands.add('limparAmbiente', () => {
 Cypress.Commands.add('CreateFirebaseAuthUser', (project) => {
   cy.request({
     method: 'POST',
-    url: `${AUTH_URL}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=${Cypress.env('VITE_FIREBASE_API_KEY')}`,
+    url: `${AUTH_URL}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=${ambiente.VITE_FIREBASE_API_KEY}`,
     body: { email: project.email, password: project.senha, returnSecureToken: true }
   }).its('body.localId')
 })

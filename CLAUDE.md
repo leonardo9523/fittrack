@@ -1,6 +1,6 @@
 # FitTrack
 
-Registro de sessões de treino. HTML + JavaScript puro (sem framework), Vite, Firebase Auth/Firestore, testes unitários com Vitest 4 e testes E2E com Cypress 13. Textos, commits e nomes de testes são em português.
+Registro de sessões de treino. HTML + JavaScript puro (sem framework), Vite, Firebase Auth/Firestore, testes unitários com Vitest 4 e testes E2E com Cypress 16. Textos, commits e nomes de testes são em português.
 
 ## Regra principal de trabalho
 
@@ -30,7 +30,7 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 - O app só usa emuladores quando o hostname é exatamente `localhost`. **Em `127.0.0.1` ele acessa o Firebase real**, então os testes devem sempre visitar `http://localhost:5173`.
 - Não execute specs em paralelo contra os mesmos emuladores: a limpeza de um apaga os dados do outro.
 - No Windows, `firebase emulators:exec` usa `cmd.exe`; `&` não coloca processos em segundo plano.
-- No Chrome 159, o Cypress 13.17 quebra ao passar de um arquivo para outro (`Error: * is not a valid URL`). Rode a suíte completa no Electron (padrão) ou, no Chrome, um arquivo por vez com `--spec`.
+- O Cypress 16 exige Node 22, 24 ou 26+. Os testes rodam no Electron (padrão), que está obsoleto e será removido em uma versão futura.
 - Não há lint.
 
 ## Arquitetura
@@ -104,6 +104,7 @@ Nenhuma no momento. Ao encontrar uma, registre-a aqui com o teste em `it.skip` o
 - **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico` e `usuario`.
 - Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.
 - Mantenha os arquivos com até uns 15 testes ativos: com muitos testes seguidos, o navegador do Cypress já travou por falta de memória.
+- `Cypress.env()` não existe mais: leia variáveis com `cy.env([...])`, como no `before` de `commands.js`.
 - Não use `cy.spy` em `console.log`: o app loga objetos enormes do Firebase, e o spy os mantém na memória.
 - Prefira `id` ou classes semânticas (`.weight-input`, `.reps-input`) a cadeias de `:nth-child`. Para o bloco de um exercício, use `.within()` ou `.eq()`.
 - Cada teste deve ser independente: chame `cy.limparAmbiente()` no `beforeEach` e crie os próprios dados.
@@ -136,7 +137,7 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 
 ## CI
 
-- Push na `main` e pull request (`firebase-hosting-merge.yml`, workflow "Testes"): roda os unitários e depois o Cypress no Electron com emuladores (não troque para Chrome: veja a incompatibilidade em "Comandos") e grava no Cypress Cloud. Apesar do nome, **não faz deploy**.
+- Push na `main` e pull request (`firebase-hosting-merge.yml`, workflow "Testes"): roda os unitários e depois o Cypress no Electron com emuladores e grava no Cypress Cloud. Apesar do nome, **não faz deploy**.
 - Pull request (`firebase-hosting-pull-request.yml`): roda os unitários, faz build e deploy de preview.
 - Quando um E2E falha, as telas ficam no artefato `telas-de-erro` da execução.
 - **Falha intermitente conhecida:** em 2026-12-22, um teste de `treino_detalhe` falhou uma vez no CI porque o exercício não apareceu em 15 s, e passou ao repetir. A causa não foi encontrada em cerca de 700 repetições. Se voltar, veja o artefato antes de repetir a execução.
