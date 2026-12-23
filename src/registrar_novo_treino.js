@@ -47,7 +47,7 @@ async function main() {
 
     async function searchFavoritos(uid) {
         const favoriteWorkoutsCollectionRef = collection(db, "usuarios", uid, "favoriteWorkouts");
-        const q = query(favoriteWorkoutsCollectionRef, orderBy("title", "desc"), limit(5));
+        const q = query(favoriteWorkoutsCollectionRef, orderBy("title", "desc"));
         const querySnapshotFavoriteWorkouts = await getDocs(q);
         return querySnapshotFavoriteWorkouts;
     }
@@ -93,7 +93,7 @@ async function main() {
         `;
         card.addEventListener('click', () => {
                         // Redireciona para a página de detalhes, passando o ID na URL
-          window.location.href = `rotina_treino.html?title=${favoriteWorkoutTitle}`;
+          window.location.href = `rotina_treino.html?title=${encodeURIComponent(favoriteWorkoutTitle)}`;
         });
         favoriteWorkoutsContainer.appendChild(card);
       });

@@ -48,7 +48,7 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 | `usuario.html` | `usuario.js` | Alterar senha e deletar conta |
 | `dashboard.html` | `dashboard.js` | Inacabada, com dados fixos. **Fora do escopo de testes** |
 
-- As regras puras (datas, montagem de treinos e favoritos, validação de senha, mensagens de erro) ficam em `src/regras/`. Esses módulos não acessam DOM nem Firebase: recebem e devolvem valores. As páginas leem a tela, chamam as regras e gravam.
+- As regras puras (datas, montagem de treinos e favoritos, validação de senha, mensagens de erro) ficam em `src/regras/`. Esses módulos não acessam DOM nem Firebase: recebem e devolvem valores. As páginas leem a tela, chamam as regras e gravam. `src/favoritos.js` reúne a conferência de favoritos usada pelo registro e pelo detalhe.
 - O SDK do Firebase é importado da CDN (gstatic), não do pacote npm. Bootstrap e o datepicker (Tempus Dominus) também vêm de CDN, então os testes precisam de internet.
 - `global.js` cuida do e-mail no menu, do logout e do redirecionamento sem login, mas nem todas as páginas o carregam.
 
@@ -77,7 +77,9 @@ usuarios/{uid}/favoriteWorkouts/{título}   { title, exercises: [{ order, titulo
 **Favoritos**
 - Guardam só os exercícios e a ordem, sem cargas e repetições.
 - Máximo de 5 por usuário; o app deve impedir a criação do 6º.
-- Título já existente: pedir confirmação antes de substituir.
+- Título já existente: pedir confirmação antes de substituir, o que é permitido mesmo com 5 favoritos.
+- Título é obrigatório e não pode ter `/`, porque é o ID do documento.
+- No registro, se o favorito for recusado, o treino também não é salvo.
 
 **Conta**
 - Senha com no mínimo 6 caracteres.
@@ -96,9 +98,6 @@ Ao corrigir um item, reative os testes E2E e unitários (`it.skip` → `it`), tr
 **Identificadas só pela leitura do código, ainda sem teste**
 
 - "Sair" não funciona em `usuario.html` (sem listener).
-- O 6º favorito é criado, mas a tela inicial só lista 5.
-- Favorito com título repetido é substituído sem confirmação.
-- Marcar "Salvar como favorito" sem título: o treino é salvo, mas o favorito falha com erro genérico.
 - Histórico vazio mostra "Ocorreu um erro ao carregar o treino." (`workoutId` não definido em `historico.js`).
 - Deletar a conta deixa `workouts` e `favoriteWorkouts` órfãos.
 - Senha atual errada na troca de senha não mostra mensagem (reautenticação fora do tratamento de erro).
@@ -114,7 +113,7 @@ Ao corrigir um item, reative os testes E2E e unitários (`it.skip` → `it`), tr
 
 **E2E** (`cypress/e2e/`)
 
-- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros) e `treino_edicao`. A criar: `favoritos`, `historico` e `usuario`.
+- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao` e `favoritos`. A criar: `historico` e `usuario`.
 - Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.
 - Mantenha os arquivos com até uns 15 testes ativos: com muitos testes seguidos, o navegador do Cypress já travou por falta de memória.
 - Não use `cy.spy` em `console.log`: o app loga objetos enormes do Firebase, e o spy os mantém na memória.
@@ -143,6 +142,7 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 | `informarData('dd/MM/yyyy HH:mm')` | Preenche a data do treino |
 | `preencherExercicio(indice, { nome, series: [{ carga, reps }] })` | Preenche um bloco; `''` deixa o campo em branco |
 | `validarExercicio(indice, { titulo, sets })` | Confere um exercício em `treino.html` |
+| `responderPrompt(texto)` | Responde ao `prompt` das páginas abertas depois dele; `null` cancela |
 | `observarAlertas()` / `responderConfirmacao(bool)` | Registram em `@alerta` e `@confirmacao` |
 
 ## CI

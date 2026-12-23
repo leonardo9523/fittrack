@@ -4,6 +4,7 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.9.0/fi
 import { formatarData } from './regras/datas.js';
 import { montarExercicioEditado, removerExercicio, validarExercicios, lerNumeroDeSeries, redimensionarSeries, filtrarExercicios } from './regras/treino.js';
 import { montarExerciciosFavoritos } from './regras/favoritos.js';
+import { confirmarFavorito } from './favoritos.js';
 
 async function main() {
     //TODO: Dar oopção de salvar como treino favorito
@@ -302,13 +303,16 @@ async function main() {
 
         
         workoutActionsContainer.querySelector('#btnFavoriteWorkout').addEventListener('click', async () => {
-            const confirmFavorite = prompt("Digite o título deste treino favorito:");
-            if (confirmFavorite) {
+            const tituloDigitado = prompt("Digite o título deste treino favorito:");
+            if (tituloDigitado !== null) {
                 try {
-                    const workoutDocRef = doc(db, "usuarios", user.uid, "favoriteWorkouts", confirmFavorite);
+                    const favoriteTitle = await confirmarFavorito(user.uid, tituloDigitado);
+                    if (favoriteTitle === null) return;
+
+                    const workoutDocRef = doc(db, "usuarios", user.uid, "favoriteWorkouts", favoriteTitle);
                     const favoriteExercises = montarExerciciosFavoritos(workoutData.performedExercises);
                     const favoriteWorkoutDataTreino = {
-                        title: confirmFavorite,
+                        title: favoriteTitle,
                         exercises: favoriteExercises
                     };
                     await setDoc(workoutDocRef, favoriteWorkoutDataTreino);
