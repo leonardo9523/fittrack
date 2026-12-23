@@ -5,11 +5,22 @@ import { avaliarRegistro, chaveDoDia, dataDaChave, DIAS_PARA_REMARCAR, listarDia
 const colecao = (uid, nome) => collection(db, "usuarios", uid, nome);
 const documentoDoDia = (uid, chave) => doc(db, "usuarios", uid, "agenda", chave);
 
+// Lê as rotinas e os ajustes, sem os treinos. Sem filtros, lê os ajustes de todos os dias
+export async function carregarAjustes(uid, ...filtros) {
+    const [rotinas, ajustes] = await Promise.all([
+        getDocs(colecao(uid, "rotinas")),
+        getDocs(query(colecao(uid, "agenda"), ...filtros))
+    ]);
+    return {
+        rotinas: rotinas.docs.map((rotina) => ({ desde: rotina.id, dias: rotina.data().dias })),
+        ajustes: Object.fromEntries(ajustes.docs.map((ajuste) => [ajuste.id, ajuste.data()]))
+    };
+}
+
 // Lê a agenda entre dois dias, no formato usado por regras/agenda.js
 export async function carregarAgenda(uid, inicio, fim) {
-    const [rotinas, ajustes, treinos] = await Promise.all([
-        getDocs(colecao(uid, "rotinas")),
-        getDocs(query(colecao(uid, "agenda"), where(documentId(), ">=", inicio), where(documentId(), "<=", fim))),
+    const [ajustes, treinos] = await Promise.all([
+        carregarAjustes(uid, where(documentId(), ">=", inicio), where(documentId(), "<=", fim)),
         getDocs(query(
             colecao(uid, "workouts"),
             where("date", ">=", Timestamp.fromDate(dataDaChave(inicio))),
@@ -17,8 +28,7 @@ export async function carregarAgenda(uid, inicio, fim) {
         ))
     ]);
     return {
-        rotinas: rotinas.docs.map((rotina) => ({ desde: rotina.id, dias: rotina.data().dias })),
-        ajustes: Object.fromEntries(ajustes.docs.map((ajuste) => [ajuste.id, ajuste.data()])),
+        ...ajustes,
         treinos: treinos.docs.map((treino) => ({ id: treino.id, chave: chaveDoDia(treino.data().date.toDate()) }))
     };
 }

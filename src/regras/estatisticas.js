@@ -1,0 +1,101 @@
+import { chaveDoDia, dataDaChave, limitesDoMes, listarDias, montarDia, resumirMes, somarDias } from './agenda.js';
+
+// treinos: [{ id, chave, exercicios }], do mais antigo ao mais recente.
+// chave é o dia "aaaa-MM-dd", como na agenda, e exercicios é o performedExercises do Firestore
+
+export const PERIODOS = {
+    mes: { nome: '1 mês', semanas: 5 },
+    trimestre: { nome: '3 meses', semanas: 13 },
+    ano: { nome: '1 ano', meses: 12 },
+    tudo: { nome: 'Tudo' }
+};
+
+// A semana vai de domingo a sábado, como no calendário da agenda
+export function inicioDaSemana(chave) {
+    return somarDias(chave, -dataDaChave(chave).getDay());
+}
+
+// Semanas seguidas com pelo menos um treino. A semana atual só conta depois do primeiro treino,
+// mas, enquanto não termina, também não quebra a sequência
+export function calcularSequencia(treinos, hoje) {
+    const semanas = new Set(treinos.map(({ chave }) => inicioDaSemana(chave)));
+    const contarAte = (semana) => {
+        let total = 0;
+        for (let inicio = semana; semanas.has(inicio); inicio = somarDias(inicio, -7)) total++;
+        return total;
+    };
+    const semanaAtual = inicioDaSemana(hoje);
+    // Cada sequência é contada uma vez, a partir da sua última semana
+    const ultimas = [...semanas].filter((semana) => !semanas.has(somarDias(semana, 7)));
+    return {
+        atual: contarAte(semanas.has(semanaAtual) ? semanaAtual : somarDias(semanaAtual, -7)),
+        maior: Math.max(0, ...ultimas.map(contarAte))
+    };
+}
+
+// As séries com carga e repetições utilizáveis. Treinos antigos podem ter séries inválidas
+export function seriesValidas({ sets }) {
+    return (sets || [])
+        .map(({ weight, reps }) => ({ carga: Number(weight), reps: Number(reps) }))
+        .filter(({ carga, reps }) => carga >= 0 && reps > 0 && Number.isFinite(carga * reps));
+}
+
+// Soma de carga x repetições. Exercícios de peso corporal têm carga 0 e não somam
+export function calcularVolume(exercicios) {
+    return (exercicios || []).flatMap(seriesValidas).reduce((total, { carga, reps }) => total + carga * reps, 0);
+}
+
+// Divide o período em semanas (1 e 3 meses) ou meses (1 ano e tudo), terminando no atual.
+// Devolve [{ inicio, fim, atual }]
+export function dividirPeriodo(periodo, hoje, primeiroTreino = hoje) {
+    const { semanas, meses } = PERIODOS[periodo];
+    if (semanas) {
+        const semanaAtual = inicioDaSemana(hoje);
+        return Array.from({ length: semanas }, (_, i) => {
+            const inicio = somarDias(semanaAtual, (i - semanas + 1) * 7);
+            return { inicio, fim: somarDias(inicio, 6), atual: i === semanas - 1 };
+        });
+    }
+    const [ano, mes] = hoje.split('-').map(Number);
+    const [primeiroAno, primeiroMes] = primeiroTreino.split('-').map(Number);
+    const quantidade = meses || (ano - primeiroAno) * 12 + mes - primeiroMes + 1;
+    return Array.from({ length: quantidade }, (_, i) => ({
+        ...limitesDoMes(ano, mes - quantidade + i),
+        atual: i === quantidade - 1
+    }));
+}
+
+// Soma os treinos e o volume de cada semana ou mês. Os vazios continuam na lista, com zero
+export function resumirFaixas(treinos, faixas) {
+    return faixas.map((faixa) => {
+        const daFaixa = treinos.filter(({ chave }) => chave >= faixa.inicio && chave <= faixa.fim);
+        return {
+            ...faixa,
+            treinos: daFaixa.length,
+            volume: daFaixa.reduce((total, { exercicios }) => total + calcularVolume(exercicios), 0)
+        };
+    });
+}
+
+// Os agendados feitos desde o início do período, ou null se não havia nada agendado
+export function descreverAgendados(agenda, inicio, hoje) {
+    const { feitos, previstos, porcentagem } = resumirMes(listarDias(inicio, hoje).map((chave) => montarDia(chave, agenda, hoje)));
+    if (!previstos) return null;
+    return `${feitos} de ${previstos} ${previstos === 1 ? 'agendado feito' : 'agendados feitos'} (${porcentagem}%)`;
+}
+
+const diaEMes = (chave) => chave.split('-').slice(1).reverse().join('/');
+
+// Textos de uma semana ou mês: rotulo vai no eixo e descricao, no detalhe e na tabela
+export function descreverFaixa({ inicio, fim, atual }) {
+    const data = dataDaChave(inicio);
+    const semana = somarDias(inicio, 6) === fim;
+    const descricao = semana
+        ? `${diaEMes(inicio)} a ${diaEMes(fim)}`
+        : data.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const mesCurto = data.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+    return {
+        rotulo: semana ? diaEMes(inicio) : `${mesCurto}/${chaveDoDia(data).slice(2, 4)}`,
+        descricao: atual ? `${descricao} (em andamento)` : descricao
+    };
+}
