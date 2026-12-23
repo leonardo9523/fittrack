@@ -81,6 +81,61 @@ describe('Dashboard', () => {
     cy.get(dashboard.agendados).should('have.text', '1 de 3 agendados feitos (33%)')
   })
 
+  describe('evolução e recordes', () => {
+    const exercicio = (titulo, weight, reps) => ({ titulo, sets: [{ weight, reps }] })
+    const criarExercicios = () => {
+      cy.criarTreino(uid, { data: '10/03/2026 08:00', exercicios: [exercicio('Remada', 40, 10)] })
+      cy.criarTreino(uid, { data: '01/07/2026 08:00', exercicios: [exercicio('supino reto', 50, 5), exercicio('Barra fixa', 0, 8)] })
+      cy.criarTreino(uid, { data: '08/07/2026 08:00', exercicios: [exercicio('Supino  Reto', 52.5, 5), exercicio('Barra fixa', 0, 10)] })
+      cy.criarTreino(uid, { data: '13/07/2026 08:00', exercicios: [exercicio('Supino reto', 51, 8)] })
+    }
+
+    it('abre no exercício mais treinado, juntando os nomes parecidos', () => {
+      criarExercicios()
+      abrir()
+      cy.get(dashboard.exercicio).find('option').should('have.length', 3)
+      cy.get(dashboard.exercicio).find(':selected').should('have.text', 'Supino reto')
+      linhas(dashboard.evolucao).should('have.length', 3).eq(1).should('contain.text', '08/07/2026').and('contain.text', '52,5 kg')
+      cy.get(`${dashboard.evolucao} .grafico-detalhe`).should('have.text', '13/07/2026: 51 kg')
+    })
+
+    it('trocar o exercício e o período muda o gráfico', () => {
+      criarExercicios()
+      abrir()
+      cy.get(dashboard.exercicio).select('Barra fixa')
+      linhas(dashboard.evolucao).should('have.length', 2).last().should('contain.text', '10 repetições')
+      cy.get(dashboard.medida).should('contain.text', 'peso corporal')
+      cy.get(dashboard.exercicio).select('Remada')
+      cy.contains('Nenhum treino deste exercício no período.').should('be.visible')
+      cy.get(dashboard.evolucao).should('not.be.visible')
+      cy.contains('label', '1 ano').click()
+      cy.get(dashboard.exercicio).should('have.value', 'remada')
+      linhas(dashboard.evolucao).should('have.length', 1)
+      cy.get(`${dashboard.evolucao} .grafico-detalhe`).should('be.visible').and('have.text', '10/03/2026: 40 kg')
+    })
+
+    it('lista os recordes e destaca os recentes', () => {
+      criarExercicios()
+      abrir()
+      cy.get(dashboard.recordesRecentes).should('have.text', '2')
+      cy.get(dashboard.recordes).should('have.length', 3)
+      cy.get(dashboard.recordes).eq(0).should('contain.text', 'Barra fixa').and('contain.text', '10 repetições').and('contain.text', 'Novo')
+      cy.get(dashboard.recordes).eq(1).should('contain.text', 'Supino reto').and('contain.text', '52,5 kg').and('contain.text', '08/07/2026')
+      cy.get(dashboard.recordes).eq(2).should('contain.text', 'Remada').and('not.contain.text', 'Novo')
+      cy.get(dashboard.verRecordes).should('not.be.visible')
+    })
+
+    it('mostra 10 recordes até pedir todos, e nomes com HTML como texto', () => {
+      const nomes = [...Array.from({ length: 11 }, (_, i) => `Exercício ${i + 10}`), '<b>Remada</b>']
+      cy.criarTreino(uid, { data: '13/07/2026 08:00', exercicios: nomes.map((nome) => exercicio(nome, 10, 5)) })
+      abrir()
+      cy.get(dashboard.recordes).should('have.length', 10).first().should('contain.text', '<b>Remada</b>')
+      cy.get(dashboard.verRecordes).should('have.text', 'Ver todos (12)').click()
+      cy.get(dashboard.recordes).should('have.length', 12)
+      cy.get(dashboard.verRecordes).should('have.text', 'Ver menos')
+    })
+  })
+
   it('sem treinos, convida a registrar o primeiro', () => {
     abrir()
     cy.contains('h2', 'Nenhum treino registrado ainda').should('be.visible')

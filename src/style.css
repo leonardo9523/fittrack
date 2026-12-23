@@ -232,6 +232,27 @@ body > .container {
   stroke-width: 1.5;
 }
 
+.grafico-evolucao {
+  fill: none;
+  stroke: #338ced;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.grafico-ponto {
+  fill: #338ced;
+  stroke: #212529;
+  stroke-width: 2;
+}
+
+.grafico-guia {
+  stroke: #adb5bd;
+}
+
+#tabelaRecordes td:first-child {
+  overflow-wrap: anywhere;
+}
+
 .grafico-tabela summary {
   color: #adb5bd;
 }

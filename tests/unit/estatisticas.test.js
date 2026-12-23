@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  calcularSequencia, calcularVolume, descreverAgendados, descreverFaixa, dividirPeriodo,
-  inicioDaSemana, resumirFaixas,
+  agruparExercicios, calcularSequencia, calcularVolume, descreverAgendados, descreverFaixa, dividirPeriodo,
+  inicioDaSemana, listarRecordesBatidos, montarEvolucao, normalizarNome, resumirFaixas, resumirRecordes,
 } from '../../src/regras/estatisticas.js'
 
 const HOJE = '2026-07-15' // quarta-feira
@@ -118,5 +118,70 @@ describe('descreverFaixa', () => {
   it('descreve semanas e meses, e avisa quando não terminaram', () => {
     expect(descreverFaixa({ inicio: '2026-06-28', fim: '2026-07-04', atual: false })).toEqual({ rotulo: '28/06', descricao: '28/06 a 04/07' })
     expect(descreverFaixa({ inicio: '2026-07-01', fim: '2026-07-31', atual: true })).toEqual({ rotulo: 'jul/26', descricao: 'julho de 2026 (em andamento)' })
+  })
+})
+
+// Um treino por item: [dia, título, carga, repetições]
+const historico = (...linhas) => linhas.map(([chave, titulo, weight, reps = 5]) => ({ id: chave, chave, exercicios: [{ titulo, sets: [{ weight, reps }] }] }))
+
+describe('normalizarNome', () => {
+  it('ignora maiúsculas, acentos e espaços a mais', () => {
+    expect(normalizarNome('  Tríceps   na POLIA ')).toBe('triceps na polia')
+    expect(normalizarNome('Supino')).not.toBe(normalizarNome('Supino reto'))
+    expect(normalizarNome(undefined)).toBe('')
+  })
+})
+
+describe('agruparExercicios', () => {
+  it('junta os nomes parecidos e mostra a forma mais recente, com o mais treinado primeiro', () => {
+    const grupos = agruparExercicios(historico(['2026-07-01', 'Remada', 40], ['2026-07-02', 'supino reto', 50], ['2026-07-03', 'Supino Reto ', 52]))
+    expect(grupos.map(({ nome }) => nome)).toEqual(['Supino Reto', 'Remada'])
+    expect(grupos[0]).toMatchObject({ medida: 'carga', marcas: [{ chave: '2026-07-02', valor: 50 }, { chave: '2026-07-03', valor: 52 }] })
+  })
+
+  it('usa a maior carga do treino, mesmo com o exercício repetido', () => {
+    const [grupo] = agruparExercicios([{ id: 't', chave: '2026-07-01', exercicios: [
+      { titulo: 'Supino', sets: [{ weight: 30, reps: 5 }, { weight: 28, reps: 6 }] },
+      { titulo: 'supino', sets: [{ weight: 32, reps: 1 }] },
+    ] }])
+    expect(grupo.marcas).toEqual([{ chave: '2026-07-01', valor: 32 }])
+  })
+
+  it('peso corporal é medido por repetições até aparecer a primeira carga', () => {
+    const semCarga = historico(['2026-07-01', 'Barra', 0, 8], ['2026-07-02', 'Barra', 0, 10])
+    expect(agruparExercicios(semCarga)[0]).toMatchObject({ medida: 'repeticoes', marcas: [{ valor: 8 }, { valor: 10 }] })
+    const comCarga = [...semCarga, ...historico(['2026-07-03', 'Barra', 5, 6])]
+    expect(agruparExercicios(comCarga)[0]).toMatchObject({ medida: 'carga', marcas: [{ valor: 0 }, { valor: 0 }, { valor: 5 }] })
+  })
+
+  it('ignora exercícios sem nome ou sem série válida', () => {
+    expect(agruparExercicios([{ id: 't', chave: '2026-07-01', exercicios: [{ titulo: ' ', sets: [{ weight: 1, reps: 1 }] }, { titulo: 'A', sets: [{ weight: 1 }] }, { titulo: 'B' }] }])).toEqual([])
+  })
+})
+
+describe('montarEvolucao', () => {
+  it('tem um ponto por dia, com a maior marca, desde o início do período', () => {
+    const [grupo] = agruparExercicios(historico(['2026-06-30', 'A', 99], ['2026-07-01', 'A', 50], ['2026-07-01', 'A', 40], ['2026-07-05', 'A', 45]))
+    expect(montarEvolucao(grupo, '2026-07-01')).toEqual([{ chave: '2026-07-01', valor: 50 }, { chave: '2026-07-05', valor: 45 }])
+  })
+})
+
+describe('recordes', () => {
+  it('a primeira marca, os empates e as marcas menores não são recordes batidos', () => {
+    const [grupo] = agruparExercicios(historico(['2026-07-01', 'A', 50], ['2026-07-02', 'A', 50], ['2026-07-03', 'A', 55], ['2026-07-04', 'A', 52], ['2026-07-05', 'A', 55]))
+    expect(listarRecordesBatidos(grupo)).toEqual([{ chave: '2026-07-03', valor: 55 }])
+  })
+
+  it('resume a melhor marca de cada exercício e conta as batidas nos últimos 30 dias', () => {
+    const exercicios = agruparExercicios(historico(
+      ['2026-06-01', 'A', 50], ['2026-06-01', 'B', 20], ['2026-06-15', 'A', 55], ['2026-06-16', 'A', 60], ['2026-07-10', 'A', 62], ['2026-07-14', 'C', 10],
+    ))
+    const { recordes, recentes } = resumirRecordes(exercicios, HOJE)
+    expect(recentes).toBe(2) // 15/06 já saiu dos 30 dias
+    expect(recordes).toMatchObject([
+      { nome: 'C', valor: 10, chave: '2026-07-14', recente: false }, // primeira marca
+      { nome: 'A', valor: 62, chave: '2026-07-10', recente: true },
+      { nome: 'B', valor: 20, chave: '2026-06-01', recente: false },
+    ])
   })
 })
