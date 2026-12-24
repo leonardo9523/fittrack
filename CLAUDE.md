@@ -1,6 +1,6 @@
 # FitTrack
 
-Registro de sessões de treino, no navegador e em um app Android. HTML + JavaScript puro (sem framework), Vite, Capacitor, Firebase Auth/Firestore, testes unitários com Vitest 4 e testes E2E com Cypress 16. Textos, commits e nomes de testes são em português.
+Registro de sessões de treino, no navegador, em um app Android e em um app para relógio Wear OS. HTML + JavaScript puro (sem framework), Vite, Capacitor, Firebase Auth/Firestore, testes unitários com Vitest 4 e testes E2E com Cypress 16. Textos, commits e nomes de testes são em português.
 
 ## Regra principal de trabalho
 
@@ -38,6 +38,13 @@ O app Android precisa do Java 21 e do SDK 36:
 ```bash
 npm run app:preparar                             # build do site e cópia para android/
 cd android && ./gradlew assembleDebug            # ou assembleRelease
+```
+
+O app do relógio usa as mesmas ferramentas, mas não depende do build do site:
+
+```bash
+cd relogio && ./gradlew testDebugUnitTest        # regras em Kotlin
+cd relogio && ./gradlew assembleDebug            # ou assembleRelease
 ```
 
 ## Arquitetura
@@ -102,6 +109,17 @@ Na versão de desenvolvimento, `adb reverse tcp:9099 tcp:9099` e `adb reverse tc
 - A permissão `USE_EXACT_ALARM` é necessária: sem ela, o plugin abriria as configurações do Android 14 a cada programação. A Google Play a restringe, o que só importa se o app for publicado lá.
 - `@capacitor/local-notifications` precisa ser da mesma versão principal do Capacitor.
 
+### App do relógio
+
+- `relogio/` é um projeto próprio, em Kotlin com Compose para Wear OS. Tem login próprio e funciona sem o celular. Por enquanto só consulta: não grava nada no Firestore.
+- `regras/` tem as regras puras, sem Android nem Firebase. `Dados.kt` lê o Firestore, `MainActivity.kt` cuida da navegação, e `Telas.kt` e `TelaLogin.kt`, das telas.
+- **A regra da agenda existe em dois lugares:** `src/regras/agenda.js` e `regras/Agenda.kt`. Os casos de `tests/casos/agenda.json` são conferidos pelos dois. Ao mudar a regra, mude os casos primeiro.
+- As versões seguem o app do celular: `debug` ("FitTrack Dev") usa os emuladores, e `release` ("FitTrack"), o Firebase real. A assinatura usa a mesma chave de `~/.fittrack/`.
+- A versão `release` precisa de `relogio/google-services.json`, que não é versionado. Para baixá-lo de novo: `firebase apps:sdkconfig ANDROID <id do app> --out relogio/google-services.json`. Sem ele, o app compila, mas não abre.
+- As leituras mostram na hora o que está guardado no relógio e se atualizam sozinhas. Com a tela apagada elas param, para poupar bateria.
+- A tela é redonda: texto alinhado à esquerda perto da borda é cortado. Confira tela nova no emulador do relógio.
+- O emulador do Firebase é acessado com `adb reverse`, como no app do celular.
+
 ### Dados no Firestore
 
 ```
@@ -160,6 +178,10 @@ usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga, worko
 - Funciona sem internet, com a agenda já carregada. Um treino aguardando envio conta como feito.
 - Sem permissão de notificações, o app explica e não ativa. Sair da conta cancela os avisos, e entrar de novo os devolve.
 
+**Relógio**
+- Mostra o treino de hoje ou o próximo, como a tela inicial do site, os favoritos e os 10 treinos mais recentes, com os exercícios de cada um.
+- Sem internet, mostra o que já foi carregado. O que nunca foi carregado aparece como "Sem internet", nunca como lista vazia.
+
 **Dashboard**
 - Só lê os dados: não grava nada. Todos os treinos e a agenda são lidos uma vez, ao abrir.
 - O período (1 mês, 3 meses, 1 ano ou tudo) vale para os gráficos; os números do topo usam o histórico inteiro.
@@ -182,7 +204,7 @@ Nenhuma no momento. Ao encontrar uma, registre-a aqui com o teste em `it.skip` o
 
 ## Convenções de teste
 
-**Unitários** (`tests/unit/`, um arquivo por módulo de `src/regras/`)
+**Unitários** (`tests/unit/`, um arquivo por módulo de `src/regras/`, mais `casos.test.js`, com os casos compartilhados com o relógio)
 
 - Regra pura vai em teste unitário; fluxo de tela, navegação e gravação vão em E2E.
 - Lógica nova que não dependa de DOM ou Firebase deve nascer em `src/regras/`, com teste.
@@ -234,6 +256,7 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 - Push na `main` e pull request (`firebase-hosting-merge.yml`, workflow "Testes"): roda os unitários e depois o Cypress no Chrome com emuladores e grava no Cypress Cloud. Apesar do nome, **não faz deploy**.
 - Pull request (`firebase-hosting-pull-request.yml`): roda os unitários, faz build e deploy de preview.
 - Pull request que altera o site ou o app (`android.yml`): compila as duas versões do app e confere o endereço local de cada uma. Não gera arquivo para instalar.
+- Pull request que altera `relogio/` ou `tests/casos/` (`relogio.yml`): roda os testes em Kotlin e compila as duas versões do app do relógio.
 - Quando um E2E falha, as telas ficam no artefato `telas-de-erro` da execução.
 - **Falha intermitente conhecida:** em 2026-12-22, um teste de `treino_detalhe` falhou uma vez no CI porque o exercício não apareceu em 15 s, e passou ao repetir. A causa não foi encontrada em cerca de 700 repetições. Se voltar, veja o artefato antes de repetir a execução.
 

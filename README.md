@@ -25,6 +25,7 @@ FitTrack é uma aplicação web para acompanhar treinos, registrar exercícios, 
 - Dashboard com informações gerais da rotina
 - Persistência de dados no Firebase
 - App Android com registro de treinos sem internet e lembrete do treino do dia
+- App para relógio Wear OS que mostra o treino de hoje, os favoritos e os treinos recentes
 - Suporte a ambiente local com emuladores do Firebase
 
 ## Estrutura do projeto
