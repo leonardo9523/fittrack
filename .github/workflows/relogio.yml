@@ -1,0 +1,25 @@
+name: App do relógio
+on:
+  pull_request:
+    paths:
+      - 'relogio/**'
+      - 'tests/casos/**'
+      - '.github/workflows/relogio.yml'
+permissions:
+  contents: read
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+
+      # Sem a configuração do Firebase: aqui só importam as regras e se o app compila
+      - name: Testar as regras e compilar as duas versões
+        working-directory: relogio
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease

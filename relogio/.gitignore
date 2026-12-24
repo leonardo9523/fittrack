@@ -1,0 +1,11 @@
+# Gradle e Android Studio
+.gradle/
+.kotlin/
+.idea/
+build/
+local.properties
+*.iml
+*.apk
+
+# Configuração do Firebase: não versionar
+google-services.json
