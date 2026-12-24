@@ -1,0 +1,62 @@
+apply plugin: 'com.android.application'
+
+// A chave que assina a versão final fica fora do repositório, na pasta do usuário
+def arquivoDaChave = new File(System.getProperty('user.home'), '.fittrack/assinatura.properties')
+def chave = new Properties()
+if (arquivoDaChave.exists()) arquivoDaChave.withInputStream { chave.load(it) }
+
+android {
+    namespace = "com.leonardo9523.fittrack"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.leonardo9523.fittrack"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (arquivoDaChave.exists()) {
+                storeFile new File(arquivoDaChave.parentFile, chave.getProperty('arquivo'))
+                storePassword chave.getProperty('senha')
+                keyAlias chave.getProperty('nome')
+                keyPassword chave.getProperty('senha')
+            }
+        }
+    }
+    buildTypes {
+        // Desenvolvimento: usa os emuladores e fica ao lado da versão final, sem substituí-la.
+        // O endereço "localhost" vem de src/debug/assets/capacitor.config.json
+        debug {
+            applicationIdSuffix ".dev"
+        }
+        release {
+            if (arquivoDaChave.exists()) signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'

@@ -13,6 +13,7 @@ FitTrack é uma aplicação web para acompanhar treinos, registrar exercícios, 
 - Firebase Authentication
 - Firebase Firestore
 - Bootstrap
+- Capacitor (app Android)
 - Vitest (testes unitários)
 - Cypress (testes end-to-end)
 
@@ -30,10 +31,12 @@ FitTrack é uma aplicação web para acompanhar treinos, registrar exercícios, 
 ```bash
 .
 ├── .firebaserc
+├── android/
 ├── .github/
 ├── .gitignore
 ├── 404.html
 ├── cadastro.html
+├── capacitor.config.json
 ├── cypress.config.js
 ├── cypress/
 ├── dashboard.html
@@ -47,6 +50,7 @@ FitTrack é uma aplicação web para acompanhar treinos, registrar exercícios, 
 ├── public/
 │   └── Img/
 ├── src/
+│   ├── app.js
 │   ├── auth_signin.js
 │   ├── auth_signup_password.js
 │   ├── dashboard.js

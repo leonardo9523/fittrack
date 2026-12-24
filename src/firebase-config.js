@@ -1,5 +1,6 @@
 import { initializeApp } from "firebase/app";
-import {  getAuth, connectAuthEmulator } from "firebase/auth";
+import { getAuth, initializeAuth, indexedDBLocalPersistence, connectAuthEmulator } from "firebase/auth";
+import { Capacitor } from "@capacitor/core";
 import { getFirestore, connectFirestoreEmulator } from "firebase/firestore";
 
 const firebaseConfig = {
@@ -13,7 +14,10 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
+// No app do celular, getAuth esperaria por um script do Google ao abrir, o que atrasa o início sem internet
+const auth = Capacitor.isNativePlatform()
+  ? initializeAuth(app, { persistence: indexedDBLocalPersistence })
+  : getAuth(app);
 const db = getFirestore(app);
 
 if (location.hostname === "localhost") {
