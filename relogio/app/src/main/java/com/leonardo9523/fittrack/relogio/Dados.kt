@@ -11,11 +11,14 @@ import com.google.firebase.firestore.snapshots
 import com.leonardo9523.fittrack.relogio.regras.Agenda
 import com.leonardo9523.fittrack.relogio.regras.Ajuste
 import com.leonardo9523.fittrack.relogio.regras.DIAS_DO_PROXIMO
+import com.leonardo9523.fittrack.relogio.regras.DIAS_PARA_REMARCAR
 import com.leonardo9523.fittrack.relogio.regras.Favorito
+import com.leonardo9523.fittrack.relogio.regras.Pendente
 import com.leonardo9523.fittrack.relogio.regras.Previsto
 import com.leonardo9523.fittrack.relogio.regras.Rotina
 import com.leonardo9523.fittrack.relogio.regras.Treino
 import com.leonardo9523.fittrack.relogio.regras.TreinoDoDia
+import com.leonardo9523.fittrack.relogio.regras.aplicarPendentes
 import com.leonardo9523.fittrack.relogio.regras.lerExercicios
 import com.leonardo9523.fittrack.relogio.regras.somarDias
 import java.time.LocalDate
@@ -29,7 +32,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
-private const val RECENTES = 10L
+private const val HISTORICO = 50L // As séries de cada exercício vêm da última vez que ele aparece aqui
 
 // Uma parte da tela. As partes carregam e falham de forma independente
 sealed interface Parte<out T> {
@@ -44,7 +47,12 @@ data class Inicio(
     val agenda: Parte<Agenda> = Parte.Carregando,
     val favoritos: Parte<List<Favorito>> = Parte.Carregando,
     val recentes: Parte<List<Treino>> = Parte.Carregando
-)
+) {
+    // A agenda e o histórico como ficarão depois do envio
+    fun comPendentes(pendentes: List<Pendente>): Inicio = copy(
+        agenda = if (agenda is Parte.Pronta) Parte.Pronta(aplicarPendentes(agenda.valor, pendentes)) else agenda
+    )
+}
 
 // Só lê. As leituras mostram na hora o que está guardado no relógio e se atualizam quando o servidor responde
 class Dados(private val banco: FirebaseFirestore, private val uid: String) {
@@ -70,7 +78,8 @@ class Dados(private val banco: FirebaseFirestore, private val uid: String) {
 
     private fun agenda(hoje: String): Flow<Parte<Agenda>> {
         val ajustes = colecao("agenda")
-            .whereGreaterThanOrEqualTo(FieldPath.documentId(), hoje)
+            // Os dias anteriores são os treinos que ainda podem ser remarcados, mais um se o treino passar da meia-noite
+            .whereGreaterThanOrEqualTo(FieldPath.documentId(), somarDias(hoje, -DIAS_PARA_REMARCAR - 1))
             .whereLessThanOrEqualTo(FieldPath.documentId(), somarDias(hoje, DIAS_DO_PROXIMO))
         return combine(ler(colecao("rotinas")), ler(ajustes)) { rotinas, dias ->
             if (rotinas.vazioSemServidor() && dias.vazioSemServidor()) Parte.SemInternet
@@ -84,7 +93,7 @@ class Dados(private val banco: FirebaseFirestore, private val uid: String) {
         }.comoParte("os favoritos")
 
     private fun recentes(): Flow<Parte<List<Treino>>> =
-        ler(colecao("workouts").orderBy("date", Query.Direction.DESCENDING).limit(RECENTES)).map { lista ->
+        ler(colecao("workouts").orderBy("date", Query.Direction.DESCENDING).limit(HISTORICO)).map { lista ->
             lista.comoParte { documento ->
                 val data = documento.getDate("date")!!.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime()
                 Treino(documento.id, data, lerExercicios(documento["performedExercises"]))
@@ -121,13 +130,14 @@ class Dados(private val banco: FirebaseFirestore, private val uid: String) {
         }.toMap())
     }
 
-    private fun lerAjuste(documento: DocumentSnapshot) = Ajuste(
-        nome = documento.getString("nome"),
-        favorito = documento.getString("favorito"),
-        livre = documento.getBoolean("livre") == true,
-        folga = documento.getBoolean("folga") == true,
-        workoutId = documento.getString("workoutId")
-    )
-
     private fun LocalDateTime.chave() = toLocalDate().toString()
 }
+
+// Vale também para o dia que não tem documento
+fun lerAjuste(documento: DocumentSnapshot) = Ajuste(
+    nome = documento.getString("nome"),
+    favorito = documento.getString("favorito"),
+    livre = documento.getBoolean("livre") == true,
+    folga = documento.getBoolean("folga") == true,
+    workoutId = documento.getString("workoutId")
+)

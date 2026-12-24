@@ -111,9 +111,12 @@ Na versão de desenvolvimento, `adb reverse tcp:9099 tcp:9099` e `adb reverse tc
 
 ### App do relógio
 
-- `relogio/` é um projeto próprio, em Kotlin com Compose para Wear OS. Tem login próprio e funciona sem o celular. Por enquanto só consulta: não grava nada no Firestore.
-- `regras/` tem as regras puras, sem Android nem Firebase. `Dados.kt` lê o Firestore, `MainActivity.kt` cuida da navegação, e `Telas.kt` e `TelaLogin.kt`, das telas.
-- **A regra da agenda existe em dois lugares:** `src/regras/agenda.js` e `regras/Agenda.kt`. Os casos de `tests/casos/agenda.json` são conferidos pelos dois. Ao mudar a regra, mude os casos primeiro.
+- `relogio/` é um projeto próprio, em Kotlin com Compose para Wear OS. Tem login próprio e funciona sem o celular.
+- `regras/` tem as regras puras, sem Android nem Firebase. `Dados.kt` lê o Firestore, `MainActivity.kt` cuida da navegação, e `Telas.kt`, `TelasTreino.kt`, `Finalizar.kt` e `TelaLogin.kt`, das telas.
+- **As regras da agenda e da fila existem em dois lugares:** `src/regras/agenda.js` e `src/regras/fila.js`, no site, e `regras/Agenda.kt` e `regras/Fila.kt`, no relógio. Os casos de `tests/casos/` são conferidos pelos dois. Ao mudar uma regra, mude os casos primeiro.
+- `Sessao.kt` guarda o treino em andamento e os que aguardam envio em um único arquivo por usuário, gravado a cada mudança, e envia em transação, com treino e agenda juntos.
+- `ServicoTreino.kt` existe só durante um treino: conta o descanso e vibra com a tela apagada, e deixa o app à mão no mostrador. A vibração é do tipo alarme, porque o Android ignora as outras com o app fora da tela.
+- Na transação do Firestore para Android, não leia duas vezes o mesmo documento: se ele não existir, a gravação falha sempre. O site não tem essa limitação.
 - As versões seguem o app do celular: `debug` ("FitTrack Dev") usa os emuladores, e `release` ("FitTrack"), o Firebase real. A assinatura usa a mesma chave de `~/.fittrack/`.
 - A versão `release` precisa de `relogio/google-services.json`, que não é versionado. Para baixá-lo de novo: `firebase apps:sdkconfig ANDROID <id do app> --out relogio/google-services.json`. Sem ele, o app compila, mas não abre.
 - As leituras mostram na hora o que está guardado no relógio e se atualizam sozinhas. Com a tela apagada elas param, para poupar bateria.
@@ -179,6 +182,13 @@ usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga, worko
 - Sem permissão de notificações, o app explica e não ativa. Sair da conta cancela os avisos, e entrar de novo os devolve.
 
 **Relógio**
+- O treino começa pelo treino de hoje, por um favorito ou por um recente, e a data dele é a hora do "Começar". Só há um treino em andamento por vez.
+- As séries vêm da última vez que cada exercício foi feito, nos últimos 50 treinos. Sem histórico, são 3 em branco, e confirmar uma preenche as seguintes em branco.
+- Carga: botões de 2,5 kg e lista de 0,5 em 0,5 kg. De 1 a 10 séries por exercício, e um exercício pode ser pulado.
+- Só séries confirmadas são salvas, e série incompleta não pode ser confirmada. Finalizar com séries pendentes pede confirmação; sem nenhuma confirmada, não salva.
+- O descanso começa ao confirmar a série, com 90 s, e o ajuste vale para os próximos.
+- O treino em andamento sobrevive ao app encerrado e ao relógio reiniciado.
+- O envio segue as regras do celular sem internet. No conflito de horário, o relógio muda o treino para o minuto livre mais próximo do mesmo dia, de preferência antes.
 - Mostra o treino de hoje ou o próximo, como a tela inicial do site, os favoritos e os 10 treinos mais recentes, com os exercícios de cada um.
 - Sem internet, mostra o que já foi carregado. O que nunca foi carregado aparece como "Sem internet", nunca como lista vazia.
 
