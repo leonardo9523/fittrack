@@ -1,6 +1,6 @@
 # FitTrack
 
-Registro de sessões de treino. HTML + JavaScript puro (sem framework), Vite, Firebase Auth/Firestore, testes unitários com Vitest 4 e testes E2E com Cypress 16. Textos, commits e nomes de testes são em português.
+Registro de sessões de treino, no navegador e em um app Android. HTML + JavaScript puro (sem framework), Vite, Capacitor, Firebase Auth/Firestore, testes unitários com Vitest 4 e testes E2E com Cypress 16. Textos, commits e nomes de testes são em português.
 
 ## Regra principal de trabalho
 
@@ -33,6 +33,13 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 - O Cypress 16 exige Node 22, 24 ou 26+. Os testes rodam no Chrome (`defaultBrowser` no `cypress.config.js`), que precisa estar instalado; o Electron está obsoleto e será removido em uma versão futura.
 - Não há lint.
 
+O app Android precisa do Java 21 e do SDK 36:
+
+```bash
+npm run app:preparar                             # build do site e cópia para android/
+cd android && ./gradlew assembleDebug            # ou assembleRelease
+```
+
 ## Arquitetura
 
 É um app multipágina: cada HTML carrega seu próprio módulo em `src/`. Página nova precisa entrar em `rollupOptions.input` no `vite.config.js`.
@@ -53,6 +60,29 @@ npx cypress run --spec cypress/e2e/arquivo.cy.js # um único arquivo
 - Os gráficos são SVG próprio (`src/grafico.js`), sem biblioteca. Cada um repete os valores em uma tabela, que é o que os testes conferem.
 - Nada vem de CDN: Firebase, Bootstrap, calendário (Tempus Dominus), ícones e fontes são pacotes npm com versão fixa e vão junto no build, porque o app do celular precisa abrir sem internet. O `style.css` importa o Bootstrap e as fontes; `menu.js` traz do Bootstrap só o botão do menu, e `calendario.js` e `calendario.css` são só do registro. Outro componente interativo do Bootstrap precisa ser importado em `menu.js`.
 - `global.js` cuida do e-mail no menu, do logout e do redirecionamento sem login, mas `registrar_novo_treino.html` não o carrega: `registrar_novo_treino.js` faz o mesmo por conta própria.
+
+### App Android
+
+- `android/` é um projeto Capacitor que leva o build do site dentro do app. Mudança no site só chega ao celular depois de `npm run app:preparar`, nova compilação e nova instalação.
+- **O endereço local decide o banco.** O Capacitor usa `localhost` por padrão, que ligaria os emuladores. Por isso há duas versões, que podem ficar instaladas juntas:
+
+| Versão | Nome | Endereço local | Firebase |
+|---|---|---|---|
+| `debug` | FitTrack Dev | `localhost`, em `android/app/src/debug/assets/capacitor.config.json` | Emuladores |
+| `release` | FitTrack | `the-fittrack-project.web.app`, em `capacitor.config.json` | Real |
+
+- O arquivo da versão `debug` substitui o outro inteiro: configuração nova do Capacitor precisa entrar nos dois.
+- O app precisa abrir sem internet. Por isso, `firebase-config.js` usa `initializeAuth` nele, em vez de `getAuth`.
+- `src/app.js` só age dentro do app e trata o botão Voltar, conforme `src/regras/navegacao.js`: sai do app no login e na tela inicial, pede confirmação no registro, vai para o início depois de salvar um treino e, nas outras páginas, volta uma página. Página nova precisa carregar esse script.
+- A versão final é assinada com a chave de `~/.fittrack/`, fora do repositório: nunca exiba nem versione. Sem ela, o `assembleRelease` gera um arquivo que não instala. Perder a chave obriga a desinstalar o app para atualizar.
+
+Para instalar em um aparelho com a depuração ligada:
+
+```bash
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+```
+
+Na versão de desenvolvimento, `adb reverse tcp:9099 tcp:9099` e `adb reverse tcp:8080 tcp:8080` ligam o aparelho aos emuladores do computador.
 
 ### Dados no Firestore
 
@@ -168,6 +198,7 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 
 - Push na `main` e pull request (`firebase-hosting-merge.yml`, workflow "Testes"): roda os unitários e depois o Cypress no Chrome com emuladores e grava no Cypress Cloud. Apesar do nome, **não faz deploy**.
 - Pull request (`firebase-hosting-pull-request.yml`): roda os unitários, faz build e deploy de preview.
+- Pull request que altera o site ou o app (`android.yml`): compila as duas versões do app e confere o endereço local de cada uma. Não gera arquivo para instalar.
 - Quando um E2E falha, as telas ficam no artefato `telas-de-erro` da execução.
 - **Falha intermitente conhecida:** em 2026-12-22, um teste de `treino_detalhe` falhou uma vez no CI porque o exercício não apareceu em 15 s, e passou ao repetir. A causa não foi encontrada em cerca de 700 repetições. Se voltar, veja o artefato antes de repetir a execução.
 

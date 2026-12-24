@@ -1,0 +1,14 @@
+{
+  "appId": "com.leonardo9523.fittrack",
+  "appName": "FitTrack Dev",
+  "webDir": "dist",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

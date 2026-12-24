@@ -1,5 +1,8 @@
 {
   "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/app": "8.1.3",
+    "@capacitor/core": "8.7.2",
     "@eonasdan/tempus-dominus": "6.9.4",
     "@fontsource-variable/ancizar-sans": "5.3.1",
     "@fontsource/material-symbols-outlined": "5.3.13",
@@ -12,6 +15,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "devDependencies": {
+    "@capacitor/cli": "8.7.2",
     "cross-env": "^10.1.0",
     "cypress": "^16.7.0",
     "vite": "^6.3.5",
@@ -22,6 +26,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173 --strictPort",
     "build": "vite build",
+    "app:preparar": "vite build && cap sync android",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",

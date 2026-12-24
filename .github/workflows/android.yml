@@ -1,0 +1,46 @@
+name: App Android
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - '*.html'
+      - 'package*.json'
+      - 'capacitor.config.json'
+      - 'vite.config.js'
+      - '.github/workflows/android.yml'
+permissions:
+  contents: read
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+
+      - run: npm ci
+
+      # Sem as variáveis do Firebase: aqui só importa se o app compila
+      - run: npm run app:preparar
+
+      - name: Compilar as versões de desenvolvimento e final
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug assembleRelease
+
+      # "localhost" faz o app usar os emuladores: a versão final nunca pode ter esse endereço
+      - name: Conferir o endereço de cada versão
+        working-directory: android/app/build/outputs/apk
+        run: |
+          endereco() { unzip -p "$1"/*.apk assets/capacitor.config.json | jq -r .server.hostname; }
+          test "$(endereco debug)" = "localhost"
+          test "$(endereco release)" = "the-fittrack-project.web.app"

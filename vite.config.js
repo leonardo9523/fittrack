@@ -2,6 +2,10 @@
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
+  server: {
+    // O projeto Android guarda uma cópia do build e muda muito ao compilar
+    watch: { ignored: ['**/android/**'] }
+  },
   test: {
     include: ['tests/unit/**/*.test.js']
   },

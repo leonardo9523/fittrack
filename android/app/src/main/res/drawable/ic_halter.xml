@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O halter do logo, centralizado na área que nenhum formato de ícone corta -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.25"
+        android:scaleY="0.25"
+        android:translateX="21.1"
+        android:translateY="33">
+        <path
+            android:fillColor="#0D8BF0"
+            android:pathData="M49,43 V128 H40 A16,16 0 0 1 24,112 V59 A16,16 0 0 1 40,43 Z" />
+        <path
+            android:fillColor="#0D8BF0"
+            android:pathData="M70,10 H82 A12,12 0 0 1 94,22 V67 H168 V22 A12,12 0 0 1 180,10 H192 A12,12 0 0 1 204,22 V146 A12,12 0 0 1 192,158 H180 A12,12 0 0 1 168,146 V101 H94 V146 A12,12 0 0 1 82,158 H70 A12,12 0 0 1 58,146 V22 A12,12 0 0 1 70,10 Z" />
+        <path
+            android:fillColor="#0D8BF0"
+            android:pathData="M214,43 H223 A16,16 0 0 1 239,59 V112 A16,16 0 0 1 223,128 H214 Z" />
+    </group>
+</vector>
