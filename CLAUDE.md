@@ -52,7 +52,7 @@ cd android && ./gradlew assembleDebug            # ou assembleRelease
 | `rotina_treino.html` | `rotina_treino.js` | Formulário de registro; com `?title=` abre um favorito |
 | `treino.html?workoutId=` | `treino.js` | Detalhe: editar/deletar exercício, favoritar/deletar treino |
 | `historico.html` | `historico.js` | Todos os treinos |
-| `agenda.html` | `agenda.js` | Calendário, rotina semanal, folgas e resumo do mês |
+| `agenda.html` | `agenda.js` | Calendário, rotina semanal, folgas, resumo do mês e, no app, o lembrete |
 | `usuario.html` | `usuario.js` | Alterar senha e deletar conta |
 | `dashboard.html` | `dashboard.js` | Números do histórico e gráficos de frequência, volume e evolução, com escolha de período, e recordes pessoais |
 
@@ -93,6 +93,14 @@ Na versão de desenvolvimento, `adb reverse tcp:9099 tcp:9099` e `adb reverse tc
 - `src/fila_treinos.js` guarda os treinos registrados, por usuário, no IndexedDB `fittrack`. No app, todo treino passa pela fila, mesmo com internet, e só sai dela quando o Firestore confirma. O envio usa transação, com treino e agenda juntos.
 - `src/pendentes.js` mostra a fila na tela inicial e no histórico. O evento `treinos-mudaram` pede às telas que leiam os treinos de novo.
 - O Firebase precisa ser 12.13 ou mais novo: antes disso, o cache no aparelho causava o erro interno `ca9`.
+
+#### Lembrete do treino (só no app)
+
+- `src/lembrete.js` programa os avisos no Android, um por dia agendado, e `src/regras/lembretes.js` decide quais. O horário fica no `localStorage`, por usuário, e não vai para o Firestore.
+- `src/app.js` refaz os avisos em cada página aberta com login e os cancela sem login. Gravação nova na agenda deve passar por `gravar()`, em `agenda.js`, que também os refaz.
+- Se a agenda não puder ser lida, os avisos programados antes continuam valendo.
+- A permissão `USE_EXACT_ALARM` é necessária: sem ela, o plugin abriria as configurações do Android 14 a cada programação. A Google Play a restringe, o que só importa se o app for publicado lá.
+- `@capacitor/local-notifications` precisa ser da mesma versão principal do Capacitor.
 
 ### Dados no Firestore
 
@@ -146,6 +154,12 @@ usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga, worko
 - Treinos aguardando aparecem na tela inicial e no histórico, contam como feitos no cartão da tela inicial, podem ser excluídos e só entram no dashboard depois de enviados.
 - Sair da conta com treinos aguardando pede confirmação. Eles continuam no celular e são enviados no próximo login da mesma conta.
 
+**Lembrete (app do celular)**
+- Um horário único, escolhido na agenda do app, vale para os dias com treino agendado ainda não feito. Folga, dia livre e dia feito não avisam; treino extra não cancela o aviso.
+- Os avisos cobrem 30 dias, contando hoje, e são refeitos ao abrir o app ou mudar a agenda nele. Mudança feita no site ou em outro aparelho só vale depois de abrir o app.
+- Funciona sem internet, com a agenda já carregada. Um treino aguardando envio conta como feito.
+- Sem permissão de notificações, o app explica e não ativa. Sair da conta cancela os avisos, e entrar de novo os devolve.
+
 **Dashboard**
 - Só lê os dados: não grava nada. Todos os treinos e a agenda são lidos uma vez, ao abrir.
 - O período (1 mês, 3 meses, 1 ano ou tudo) vale para os gráficos; os números do topo usam o histórico inteiro.
@@ -177,7 +191,7 @@ Nenhuma no momento. Ao encontrar uma, registre-a aqui com o teste em `it.skip` o
 
 **E2E** (`cypress/e2e/`)
 
-- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico`, `agenda` (calendário, rotina e folga), `agenda_treino` (treino feito e remarcação), `agenda_inicio` (cartão da tela inicial), `registro_offline` (app sem internet), `dashboard` e `usuario`.
+- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico`, `agenda` (calendário, rotina e folga), `agenda_treino` (treino feito e remarcação), `agenda_inicio` (cartão da tela inicial), `registro_offline` (app sem internet), `lembrete` (avisos do app), `dashboard` e `usuario`.
 - Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.
 - Mantenha os arquivos com até uns 15 testes ativos: com muitos testes seguidos, o navegador do Cypress já travou por falta de memória.
 - `Cypress.env()` não existe mais: leia variáveis com `cy.env([...])`, como no `before` de `commands.js`.
@@ -201,7 +215,8 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 | `criarExercicios(titulos)` | Popula o catálogo do autocomplete |
 | `criarDocumento(caminho, campos)` / `lerDocumentos(colecao)` | Gravam e leem qualquer dado no Firestore, ignorando as regras de segurança |
 | `fixarHoje('dd/MM/yyyy HH:mm')` | Fixa a data de hoje nas páginas abertas depois dele. Use-o em testes da agenda, após o login |
-| `simularApp()` | Faz as páginas abertas depois dele se comportarem como no app do celular |
+| `simularApp({ avisosPermitidos })` | Faz as páginas abertas depois dele se comportarem como no app do celular. Plugin novo do Capacitor precisa ser incluído nele |
+| `lerAvisos()` | Avisos programados no Android simulado, em ordem de data |
 | `definirInternet(bool, { percebida })` | Liga ou corta o Firestore, depois de `simularApp`. `percebida: false` simula sinal fraco. Religue no `afterEach` |
 | `definirRegrasDoFirestore(conteudo)` | Troca as regras de segurança do emulador; restaure as do `firestore.rules` no `afterEach` |
 | `logIn(project)` / `successSignUp(project)` | Login e cadastro pela interface |

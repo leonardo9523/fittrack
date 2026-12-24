@@ -4,6 +4,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth, noApp } from './firebase-config.js';
 import { conferirMudancaDeRede } from './conexao.js';
 import { enviarPendentes } from './fila_treinos.js';
+import { programarLembretes } from './lembrete.js';
 import { exibirPendentes } from './pendentes.js';
 import { acaoDoVoltar } from './regras/navegacao.js';
 
@@ -20,6 +21,9 @@ if (noApp) {
     });
 }
 
+// Sem usuário, cancela os lembretes: eles são da conta que saiu
+if (noApp) onAuthStateChanged(auth, (user) => { if (!user) programarLembretes(null); });
+
 // As páginas de login e cadastro não têm o botão de sair
 if (noApp && document.getElementById("lblLogout")) {
     const mostraPendentes = /(registrar_novo_treino|historico)(\.html)?$/.test(location.pathname);
@@ -29,6 +33,7 @@ if (noApp && document.getElementById("lblLogout")) {
         if (!user) return;
         await conferirMudancaDeRede();
         await enviarPendentes(user.uid);
+        await programarLembretes(user.uid);
     }
 
     onAuthStateChanged(auth, (user) => {

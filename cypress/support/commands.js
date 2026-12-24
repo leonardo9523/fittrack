@@ -141,15 +141,37 @@ Cypress.Commands.add('fixarHoje', (data) => {
   cy.clock(paraData(data), ['Date'])
 })
 
+// Os avisos do Android simulado: { id: { id, title, body, schedule } }. Continuam ao trocar de página
+let avisos = {}
+const respostasDosAvisos = (permitidos) => ({
+  checkPermissions: () => ({ display: permitidos ? 'granted' : 'denied' }),
+  requestPermissions: () => ({ display: permitidos ? 'granted' : 'denied' }),
+  createChannel: () => {},
+  schedule: ({ notifications }) => notifications.forEach((aviso) => { avisos[aviso.id] = aviso }),
+  getAll: ({ state }, agora) => ({
+    notifications: Object.values(avisos).filter(({ schedule }) => (schedule.at > agora) === (state === 'SCHEDULED'))
+  }),
+  cancel: ({ notifications }) => notifications.forEach(({ id }) => { delete avisos[id] }),
+  removeDeliveredNotificationsById: ({ ids }) => ids.forEach((id) => { delete avisos[id] })
+})
+// Devolve os avisos em ordem de data
+Cypress.Commands.add('lerAvisos', () => cy.wrap(null, { log: false }).then(() => Object.values(avisos)))
+
 // Faz as páginas abertas depois dele se comportarem como no app do celular. A internet começa ligada
 let internet = true
-Cypress.Commands.add('simularApp', () => {
+Cypress.Commands.add('simularApp', ({ avisosPermitidos = true } = {}) => {
+  const respostas = respostasDosAvisos(avisosPermitidos)
+  avisos = {}
   cy.on('window:before:load', (win) => {
-    // O que o Android fornece ao Capacitor: a identificação da plataforma e o plugin do botão Voltar
+    // O que o Android fornece ao Capacitor: a identificação da plataforma, o botão Voltar e os avisos
     win.androidBridge = {}
     win.Capacitor = {
-      PluginHeaders: [{ name: 'App', methods: [{ name: 'addListener', rtype: 'callback' }] }],
-      nativeCallback: () => '1'
+      PluginHeaders: [
+        { name: 'App', methods: [{ name: 'addListener', rtype: 'callback' }] },
+        { name: 'LocalNotifications', methods: Object.keys(respostas).map((name) => ({ name, rtype: 'promise' })) }
+      ],
+      nativeCallback: () => '1',
+      nativePromise: async (plugin, metodo, opcoes) => respostas[metodo](opcoes, new win.Date())
     }
     Object.defineProperty(win.navigator, 'onLine', { configurable: true, get: () => internet })
   })
