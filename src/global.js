@@ -1,5 +1,6 @@
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from './firebase-config.js'; 
+import { confirmarSaida } from './fila_treinos.js';
 
 const userEmail = document.getElementById("lblUserEmail");
 const userLogout = document.getElementById("lblLogout");
@@ -19,8 +20,9 @@ onAuthStateChanged(auth, (user) => {
   }
 });
 
-userLogout.addEventListener("click", (event) => {
+userLogout.addEventListener("click", async (event) => {
     event.preventDefault();
+    if (!(await confirmarSaida(auth.currentUser?.uid))) return;
     signOut(auth).then(() => {
         // Logout bem-sucedido.
         console.log("Usuário deslogado com sucesso.");

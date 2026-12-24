@@ -1,9 +1,10 @@
 import { db } from './firebase-config.js';
 import { collection, deleteField, doc, documentId, getDocs, query, setDoc, Timestamp, where, writeBatch } from "firebase/firestore";
 import { avaliarRegistro, chaveDoDia, dataDaChave, DIAS_PARA_REMARCAR, listarDias, somarDias } from './regras/agenda.js';
+import { aplicarPendentes } from './regras/fila.js';
 
 const colecao = (uid, nome) => collection(db, "usuarios", uid, nome);
-const documentoDoDia = (uid, chave) => doc(db, "usuarios", uid, "agenda", chave);
+export const documentoDoDia = (uid, chave) => doc(db, "usuarios", uid, "agenda", chave);
 
 // Lê as rotinas e os ajustes, sem os treinos. Sem filtros, lê os ajustes de todos os dias
 export async function carregarAjustes(uid, ...filtros) {
@@ -65,11 +66,12 @@ export function definirFolga(uid, inicio, fim, folga) {
 }
 
 // Pergunta ao usuário se o treino que ele vai registrar é um dos agendados. Devolve o agendado ou null.
-// A agenda nunca impede o registro: se ela falhar, o treino é salvo como extra
-export async function escolherTreinoAgendado(uid, data) {
+// A agenda nunca impede o registro: se ela falhar, o treino é salvo como extra.
+// pendentes: os treinos do app que ainda não foram enviados
+export async function escolherTreinoAgendado(uid, data, pendentes = []) {
     const chave = chaveDoDia(data);
     try {
-        const agenda = await carregarAgenda(uid, somarDias(chave, -DIAS_PARA_REMARCAR), chave);
+        const agenda = aplicarPendentes(await carregarAgenda(uid, somarDias(chave, -DIAS_PARA_REMARCAR), chave), pendentes);
         const agendado = avaliarRegistro(chave, agenda, chaveDoDia(new Date()));
         return agendado && confirm(agendado.pergunta) ? agendado : null;
     } catch (error) {
@@ -79,7 +81,7 @@ export async function escolherTreinoAgendado(uid, data) {
     }
 }
 
-// Inclui no lote a marcação do dia como feito. Se o treino era de outro dia, aquele fica livre
+// Inclui no lote (ou na transação) a marcação do dia como feito. Se o treino era de outro dia, aquele fica livre
 export function marcarFeitoNoLote(lote, uid, chave, { origem, nome, favorito }, workoutId) {
     lote.set(documentoDoDia(uid, chave), { nome, favorito, workoutId, livre: deleteField() }, { merge: true });
     if (origem !== chave) {

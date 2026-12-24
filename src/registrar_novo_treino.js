@@ -3,6 +3,8 @@ import { auth, db } from './firebase-config.js';
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { formatarData } from './regras/datas.js';
 import { carregarAgenda, carregarFavoritos } from './agenda_dados.js';
+import { confirmarSaida, listarPendentes } from './fila_treinos.js';
+import { aplicarPendentes } from './regras/fila.js';
 import { chaveDoDia, dataDaChave, DIAS_DO_PROXIMO, montarDia, proximoTreino, somarDias } from './regras/agenda.js';
 
 async function main() {
@@ -10,50 +12,66 @@ async function main() {
     const historicoContainer = document.getElementById("historicoContainer");
     const favoriteWorkoutsContainer = document.getElementById("favoriteWorkoutsContainer");
 
-    onAuthStateChanged(auth, async (user) => {
+    onAuthStateChanged(auth, (user) => {
         if (user) {
             userEmailLabel.textContent = user.email;
-            exibirAgenda(user.uid); // Sem await: não atrasa os favoritos e o histórico
-            try {
-                const [historicoSnapshot, favoritosSnapshot] = await Promise.all([
-                    searchHistorico(user.uid),
-                    searchFavoritos(user.uid)
-                ]);
-
-                if (!historicoSnapshot.empty) {
-                    displayWorkout(historicoSnapshot);
-                } else {
-                    historicoContainer.innerHTML = '<p class="text-light text-center">Nenhum treino no seu histórico recente.</p>';
-                }
-
-                if (!favoritosSnapshot.empty) {
-                    displayFavoriteWorkouts(favoritosSnapshot);
-                } else {
-                    favoriteWorkoutsContainer.innerHTML = '<p class="text-light text-center">Você ainda não salvou treinos favoritos.</p>';
-                }
-            } catch (error) {
-                historicoContainer.innerHTML = '<h1 class="text-light">Ocorreu um erro ao carregar o treino.</h1>';
-                console.error("Erro ao buscar treino:", error);
-            }
+            carregarTela(user.uid);
         } else {
             console.log("Nenhum usuário logado.");
             window.location.href = "index.html";
         }
     });
 
+    // Só acontece no app, quando a internet volta ou um treino pendente é enviado
+    window.addEventListener('treinos-mudaram', () => carregarTela(auth.currentUser.uid));
+
+    async function carregarTela(uid) {
+        exibirAgenda(uid); // Sem await: não atrasa os favoritos e o histórico
+        try {
+            const [historicoSnapshot, favoritosSnapshot] = await Promise.all([
+                searchHistorico(uid),
+                searchFavoritos(uid)
+            ]);
+
+            if (!historicoSnapshot.empty) {
+                displayWorkout(historicoSnapshot);
+            } else {
+                exibirVazio(historicoContainer, historicoSnapshot, 'Nenhum treino no seu histórico recente.');
+            }
+
+            if (!favoritosSnapshot.empty) {
+                displayFavoriteWorkouts(favoritosSnapshot);
+            } else {
+                exibirVazio(favoriteWorkoutsContainer, favoritosSnapshot, 'Você ainda não salvou treinos favoritos.');
+            }
+        } catch (error) {
+            historicoContainer.innerHTML = '<h1 class="text-light">Ocorreu um erro ao carregar o treino.</h1>';
+            console.error("Erro ao buscar treino:", error);
+        }
+    }
+
+    // Uma lista vazia que não veio do servidor não quer dizer que não há nada
+    function exibirVazio(container, snapshot, texto) {
+        const mensagem = snapshot.metadata.fromCache ? 'Sem internet. Conecte-se para carregar.' : texto;
+        container.innerHTML = `<p class="text-light text-center">${mensagem}</p>`;
+    }
+
     // Mostra o treino de hoje ou o próximo. Se a agenda falhar, o cartão não aparece
     async function exibirAgenda(uid) {
         try {
             const hoje = chaveDoDia(new Date());
-            const [agenda, favoritos] = await Promise.all([
+            const [agendaSalva, favoritos, pendentes] = await Promise.all([
                 carregarAgenda(uid, hoje, somarDias(hoje, DIAS_DO_PROXIMO)),
-                carregarFavoritos(uid)
+                carregarFavoritos(uid),
+                listarPendentes(uid)
             ]);
+            const agenda = aplicarPendentes(agendaSalva, pendentes);
             const proximo = proximoTreino(agenda, hoje);
             const feitoHoje = montarDia(hoje, agenda, hoje).situacao === 'feito';
             const titulo = document.getElementById("lblProximoTreino");
             const detalhe = document.getElementById("lblDetalheAgenda");
             const btnComecar = document.getElementById("btnComecarTreino");
+            btnComecar.hidden = true;
 
             if (proximo && proximo.chave === hoje) {
                 titulo.textContent = `Hoje: ${proximo.nome}`;
@@ -157,8 +175,9 @@ btnHistorico.addEventListener("click", () => {
 
 const userLogout = document.getElementById("lblLogout");
 
-userLogout.addEventListener("click", (event) => {
+userLogout.addEventListener("click", async (event) => {
     event.preventDefault();
+    if (!(await confirmarSaida(auth.currentUser?.uid))) return;
     signOut(auth).then(() => {
         // Logout bem-sucedido.
         console.log("Usuário deslogado com sucesso.");

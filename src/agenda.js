@@ -1,6 +1,7 @@
 import { auth } from './firebase-config.js';
 import { onAuthStateChanged } from "firebase/auth";
 import { agendarDia, carregarAgenda, carregarFavoritos, definirFolga, desmarcarFeito, liberarDia, marcarFeito, salvarRotina, voltarParaRotina } from './agenda_dados.js';
+import { exigirInternet } from './conexao.js';
 import { chaveDoDia, dataDaChave, descreverResumo, limitesDoMes, montarMes, montarRotina, resumirMes, rotinaEmVigor, validarAgendamento, validarPeriodoDeFolga } from './regras/agenda.js';
 
 const SITUACOES = {
@@ -151,6 +152,7 @@ async function gravar(operacao) {
     const botoes = document.querySelectorAll('main button');
     botoes.forEach((botao) => { botao.disabled = true; });
     try {
+        if (!(await exigirInternet())) return false;
         await operacao();
         await carregarMes();
         return true;

@@ -66,6 +66,12 @@ export const selectors = {
     scheduleDetail: '#lblDetalheAgenda',
     start: '#btnComecarTreino'
   },
+  // Só no app do celular
+  app: {
+    semInternet: '#avisoSemInternet',
+    pendentes: '.treino-pendente',
+    novoHorario: '.campo-novo-horario'
+  },
   // Agenda (agenda.html). Cada dia tem data-dia="aaaa-MM-dd"
   agenda: {
     dias: '.agenda-dia',

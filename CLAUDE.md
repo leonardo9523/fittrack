@@ -57,6 +57,7 @@ cd android && ./gradlew assembleDebug            # ou assembleRelease
 | `dashboard.html` | `dashboard.js` | Números do histórico e gráficos de frequência, volume e evolução, com escolha de período, e recordes pessoais |
 
 - As regras puras (datas, agenda, montagem de treinos e favoritos, validação de senha, mensagens de erro) ficam em `src/regras/`. Esses módulos não acessam DOM nem Firebase: recebem e devolvem valores. As páginas leem a tela, chamam as regras e gravam. `src/favoritos.js` reúne a conferência de favoritos usada pelo registro e pelo detalhe, e `src/agenda_dados.js` reúne as leituras e gravações da agenda.
+- `noApp`, exportado por `src/firebase-config.js`, diz se a página está no app do celular. É o único lugar que faz essa distinção.
 - Os gráficos são SVG próprio (`src/grafico.js`), sem biblioteca. Cada um repete os valores em uma tabela, que é o que os testes conferem.
 - Nada vem de CDN: Firebase, Bootstrap, calendário (Tempus Dominus), ícones e fontes são pacotes npm com versão fixa e vão junto no build, porque o app do celular precisa abrir sem internet. O `style.css` importa o Bootstrap e as fontes; `menu.js` traz do Bootstrap só o botão do menu, e `calendario.js` e `calendario.css` são só do registro. Outro componente interativo do Bootstrap precisa ser importado em `menu.js`.
 - `global.js` cuida do e-mail no menu, do logout e do redirecionamento sem login, mas `registrar_novo_treino.html` não o carrega: `registrar_novo_treino.js` faz o mesmo por conta própria.
@@ -83,6 +84,15 @@ adb install -r android/app/build/outputs/apk/release/app-release.apk
 ```
 
 Na versão de desenvolvimento, `adb reverse tcp:9099 tcp:9099` e `adb reverse tcp:8080 tcp:8080` ligam o aparelho aos emuladores do computador.
+
+#### Sem internet (só no app)
+
+- O Firestore guarda no aparelho o que já foi lido, e as páginas usam esse cache quando não há conexão. O site não guarda nada, porque pode ser aberto em um computador compartilhado.
+- `src/conexao.js` confere a conexão com uma leitura de até 5 s, porque sinal fraco não dá erro. Sem resposta, desliga a rede do Firestore, para as leituras usarem o cache na hora. Só ligue ou desligue a rede por ali.
+- Gravação nova que exija internet deve chamar `exigirInternet()` antes. Sem isso, o Firestore a guardaria e enviaria depois, sem avisar.
+- `src/fila_treinos.js` guarda os treinos registrados, por usuário, no IndexedDB `fittrack`. No app, todo treino passa pela fila, mesmo com internet, e só sai dela quando o Firestore confirma. O envio usa transação, com treino e agenda juntos.
+- `src/pendentes.js` mostra a fila na tela inicial e no histórico. O evento `treinos-mudaram` pede às telas que leiam os treinos de novo.
+- O Firebase precisa ser 12.13 ou mais novo: antes disso, o cache no aparelho causava o erro interno `ca9`.
 
 ### Dados no Firestore
 
@@ -128,6 +138,14 @@ usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga, worko
 - A tela inicial mostra o treino de hoje enquanto não for feito, com "Começar", e depois o próximo. Se a agenda falhar, o cartão não aparece e o resto da tela funciona.
 - O resumo do mês conta feitos sobre feitos mais perdidos. Hoje só entra depois de feito; folgas e extras não entram na porcentagem.
 
+**Sem internet (app do celular)**
+- Só é possível ver o que já foi carregado e registrar treinos. Editar, apagar, favoritar, mudar a agenda e mexer na conta exigem internet, com aviso.
+- O treino registrado fica como "Aguardando envio" e é enviado quando o app está aberto e há internet.
+- No envio, se já existir outro treino na mesma data e hora, ele não é sobrescrito: o app avisa e pede outro horário. Se for o mesmo treino, que chegou sem o app saber, ele só sai da fila.
+- A pergunta da agenda é feita ao salvar. Se outro aparelho marcar o dia antes do envio, o treino entra como extra.
+- Treinos aguardando aparecem na tela inicial e no histórico, contam como feitos no cartão da tela inicial, podem ser excluídos e só entram no dashboard depois de enviados.
+- Sair da conta com treinos aguardando pede confirmação. Eles continuam no celular e são enviados no próximo login da mesma conta.
+
 **Dashboard**
 - Só lê os dados: não grava nada. Todos os treinos e a agenda são lidos uma vez, ao abrir.
 - O período (1 mês, 3 meses, 1 ano ou tudo) vale para os gráficos; os números do topo usam o histórico inteiro.
@@ -159,7 +177,7 @@ Nenhuma no momento. Ao encontrar uma, registre-a aqui com o teste em `it.skip` o
 
 **E2E** (`cypress/e2e/`)
 
-- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico`, `agenda` (calendário, rotina e folga), `agenda_treino` (treino feito e remarcação), `agenda_inicio` (cartão da tela inicial), `dashboard` e `usuario`.
+- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico`, `agenda` (calendário, rotina e folga), `agenda_treino` (treino feito e remarcação), `agenda_inicio` (cartão da tela inicial), `registro_offline` (app sem internet), `dashboard` e `usuario`.
 - Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.
 - Mantenha os arquivos com até uns 15 testes ativos: com muitos testes seguidos, o navegador do Cypress já travou por falta de memória.
 - `Cypress.env()` não existe mais: leia variáveis com `cy.env([...])`, como no `before` de `commands.js`.
@@ -175,7 +193,7 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 
 | Comando | Uso |
 |---|---|
-| `limparAmbiente()` | Limpa Auth, Firestore e a sessão do Firebase (IndexedDB) |
+| `limparAmbiente()` | Limpa Auth, Firestore e o que fica no IndexedDB: sessão do Firebase, cache e fila de treinos |
 | `CreateFirebaseAuthUser(project)` | Cria usuário só no Auth, via API, e devolve o `uid` |
 | `CreateFirebaseAuthUserAndFirestore(project)` | Cria usuário no Auth e em `usuarios/{uid}`, via API, e devolve o `uid` |
 | `contarUsuariosAuth()` | Quantidade de contas no Auth |
@@ -183,6 +201,8 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 | `criarExercicios(titulos)` | Popula o catálogo do autocomplete |
 | `criarDocumento(caminho, campos)` / `lerDocumentos(colecao)` | Gravam e leem qualquer dado no Firestore, ignorando as regras de segurança |
 | `fixarHoje('dd/MM/yyyy HH:mm')` | Fixa a data de hoje nas páginas abertas depois dele. Use-o em testes da agenda, após o login |
+| `simularApp()` | Faz as páginas abertas depois dele se comportarem como no app do celular |
+| `definirInternet(bool, { percebida })` | Liga ou corta o Firestore, depois de `simularApp`. `percebida: false` simula sinal fraco. Religue no `afterEach` |
 | `definirRegrasDoFirestore(conteudo)` | Troca as regras de segurança do emulador; restaure as do `firestore.rules` no `afterEach` |
 | `logIn(project)` / `successSignUp(project)` | Login e cadastro pela interface |
 | `goToSignUpPage()` | Vai do login ao cadastro |

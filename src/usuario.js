@@ -2,6 +2,8 @@ import { onAuthStateChanged, signOut, deleteUser, reauthenticateWithCredential, 
 import { collection, doc, deleteDoc, getDocs, writeBatch } from "firebase/firestore";
 import { db, auth } from './firebase-config.js'; 
 import { validarNovaSenha, mensagemErroExclusao, mensagemErroTrocaSenha } from './regras/conta.js';
+import { exigirInternet } from './conexao.js';
+import { apagarPendentes } from './fila_treinos.js';
 
 const userEmail = document.getElementById("lblUserEmail");
 const emailUserPage = document.getElementById("lblEmailUserPage");
@@ -37,6 +39,7 @@ async function apagarColecao(...caminho) {
 const btnDeleteUser = document.getElementById("btnDeleteUser");
 
 btnDeleteUser.addEventListener("click", async () => {
+  if (!(await exigirInternet())) return;
   const user = auth.currentUser;
   const confirmDeleteUser = confirm("Tem certeza que deseja deletar sua conta? Esta ação não pode ser desfeita.");
     if (confirmDeleteUser) {
@@ -54,6 +57,7 @@ btnDeleteUser.addEventListener("click", async () => {
         await apagarColecao("usuarios", user.uid, "rotinas");
         await apagarColecao("usuarios", user.uid, "agenda");
         await deleteDoc(doc(db, "usuarios", user.uid));
+        await apagarPendentes(user.uid);
         await deleteUser(user);
         alert("Conta deletada com sucesso.");
         window.location.href = "index.html";
@@ -84,6 +88,7 @@ btnSaveUpdatePassword.addEventListener("click", async () => {
     alert(erro);
     return;
   }
+  if (!(await exigirInternet())) return;
 
   try {
     const user = auth.currentUser;
