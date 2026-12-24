@@ -145,7 +145,12 @@ Cypress.Commands.add('fixarHoje', (data) => {
 let internet = true
 Cypress.Commands.add('simularApp', () => {
   cy.on('window:before:load', (win) => {
-    win.CapacitorCustomPlatform = { name: 'android', plugins: {} }
+    // O que o Android fornece ao Capacitor: a identificação da plataforma e o plugin do botão Voltar
+    win.androidBridge = {}
+    win.Capacitor = {
+      PluginHeaders: [{ name: 'App', methods: [{ name: 'addListener', rtype: 'callback' }] }],
+      nativeCallback: () => '1'
+    }
     Object.defineProperty(win.navigator, 'onLine', { configurable: true, get: () => internet })
   })
   cy.definirInternet(true)
