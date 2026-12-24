@@ -119,7 +119,11 @@ describe('Registro sem internet no app do celular', () => {
     cy.get(app.pendentes).should('contain.text', 'Já existe outro treino nesta data e hora.')
     lerTreinos().should('have.length', 1)
 
+    // A lista é atualizada enquanto o usuário escolhe: o horário informado não pode se perder
     cy.get(app.novoHorario).type('2026-01-10T09:00')
+    cy.window().then((win) => win.dispatchEvent(new win.Event('treinos-mudaram')))
+    cy.wait(500)
+    cy.get(app.novoHorario).should('have.value', '2026-01-10T09:00')
     cy.clicarBotao('Mudar horário')
     cy.get(app.pendentes).should('not.exist')
     lerTreinos().then((treinos) => {

@@ -28,6 +28,10 @@ function criarBotao(classe, texto, aoClicar) {
     return botao;
 }
 
+// A lista é lida de novo a cada mudança de rede ou envio. O cartão de um treino que não mudou é mantido,
+// para não apagar o horário que o usuário está escolhendo
+let cartoes = new Map();
+
 export async function exibirPendentes(uid) {
     const pendentes = await listarPendentes(uid);
     let secao = document.getElementById("treinosPendentes");
@@ -37,13 +41,20 @@ export async function exibirPendentes(uid) {
         document.querySelector('main').before(secao);
     }
     secao.hidden = !pendentes.length;
+    const anteriores = cartoes;
+    cartoes = new Map(pendentes.map((pendente) => {
+        const chave = JSON.stringify(pendente);
+        return [chave, anteriores.get(chave) ?? criarCartao(pendente)];
+    }));
+    // Recolocar os mesmos cartões tiraria o foco do campo
+    if (secao.hasChildNodes() && cartoes.size === anteriores.size && [...cartoes.keys()].every((chave) => anteriores.has(chave))) return;
     secao.replaceChildren(
         criar('h2', 'dashboard-title text-light mt-4', 'Aguardando envio'),
-        ...pendentes.map((pendente) => criarCartao(pendente, pendentes))
+        ...cartoes.values()
     );
 }
 
-function criarCartao(pendente, pendentes) {
+function criarCartao(pendente) {
     const { uid, data, exercicios, conflito } = pendente;
     const cartao = criar('div', 'card agenda-cartao rounded-4 p-3 mt-3 treino-pendente');
     const detalhes = criar('details', 'text-light mb-3');
@@ -67,7 +78,7 @@ function criarCartao(pendente, pendentes) {
         campo.setAttribute('aria-label', 'Nova data e hora');
         campo.setAttribute('data-bs-theme', 'dark');
         campo.value = `${chaveDoDia(data)}T${data.toTimeString().slice(0, 5)}`;
-        acoes.append(campo, criarBotao('btn-primary', 'Mudar horário', () => trocarHorario(pendente, pendentes, campo.value)));
+        acoes.append(campo, criarBotao('btn-primary', 'Mudar horário', () => trocarHorario(pendente, campo.value)));
     }
     acoes.append(criarBotao('btn-outline-danger', 'Excluir', async () => {
         if (!confirm(`Excluir o treino de ${formatarData(data, 'long')}? Ele ainda não foi enviado e não poderá ser recuperado.`)) return;
@@ -78,7 +89,7 @@ function criarCartao(pendente, pendentes) {
     return cartao;
 }
 
-async function trocarHorario(pendente, pendentes, valor) {
+async function trocarHorario(pendente, valor) {
     const texto = lerCampoDeData(valor);
     const workoutId = generateWorkoutId(texto);
     const erro = validarData(texto);
@@ -86,6 +97,7 @@ async function trocarHorario(pendente, pendentes, valor) {
         alert(erro);
         return;
     }
+    const pendentes = await listarPendentes(pendente.uid);
     if (pendentes.some((outro) => outro.workoutId === workoutId)) {
         alert(`Já existe um treino registrado em ${texto}. Escolha outra data ou horário.`);
         return;
@@ -94,7 +106,7 @@ async function trocarHorario(pendente, pendentes, valor) {
     // O agendamento foi escolhido para o dia anterior: em outro dia, a pergunta precisa ser refeita
     const agendado = chaveDoDia(data) === chaveDoDia(pendente.data)
         ? pendente.agendado
-        : await escolherTreinoAgendado(pendente.uid, data, pendentes.filter((outro) => outro !== pendente));
+        : await escolherTreinoAgendado(pendente.uid, data, pendentes.filter((outro) => outro.workoutId !== pendente.workoutId));
     await mudarHorario(pendente, { workoutId, data, agendado });
     await exibirPendentes(pendente.uid);
     await enviarPendentes(pendente.uid);
