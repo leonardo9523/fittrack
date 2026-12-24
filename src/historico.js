@@ -1,6 +1,6 @@
 import { getDocs, query, collection, orderBy } from "firebase/firestore";
 import { auth, db } from './firebase-config.js'; 
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import { onAuthStateChanged } from "firebase/auth";
 import { formatarData } from './regras/datas.js';
 import { contarSeries } from './regras/treino.js';
 
@@ -8,32 +8,41 @@ async function main() {
     const userEmailLabel = document.getElementById("lblUserEmail");
     const mainContainer = document.querySelector("main.container"); // Container principal para o conteúdo
 
-    onAuthStateChanged(auth, async (user) => {
+    onAuthStateChanged(auth, (user) => {
         if (user) {
             userEmailLabel.textContent = user.email;
-            try {
-              const workoutsCollectionRef = collection(db, "usuarios", user.uid, "workouts");
-              const q = query(workoutsCollectionRef, orderBy("date", "desc"));
-              const querySnapshot = await getDocs(q);
-              if (!querySnapshot.empty) {
-                querySnapshot.forEach((doc) => {
-                  const workoutData = doc.data();
-                  console.log("Workout encontrado:", workoutData);
-                });
-                  // 3. Renderizar os dados na página
-                  displayWorkout(querySnapshot);
-              } else {
-                  mainContainer.innerHTML = '<h1 class="text-light m-2 p-2">Todos os treinos</h1><p class="text-light m-2 p-2">Nenhum treino registrado ainda.</p>';
-                }
-            } catch (error) {
-                mainContainer.innerHTML = '<h1 class="text-light">Ocorreu um erro ao carregar o treino.</h1>';
-                console.error("Erro ao buscar treino:", error);
-            }
+            carregarTreinos(user.uid);
         } else {
             console.log("Nenhum usuário logado.");
             window.location.href = "index.html";
         }
     });
+
+    // Só acontece no app, quando a internet volta ou um treino pendente é enviado
+    window.addEventListener('treinos-mudaram', () => carregarTreinos(auth.currentUser.uid));
+
+    async function carregarTreinos(uid) {
+        try {
+          const workoutsCollectionRef = collection(db, "usuarios", uid, "workouts");
+          const q = query(workoutsCollectionRef, orderBy("date", "desc"));
+          const querySnapshot = await getDocs(q);
+          if (!querySnapshot.empty) {
+            querySnapshot.forEach((doc) => {
+              const workoutData = doc.data();
+              console.log("Workout encontrado:", workoutData);
+            });
+              // 3. Renderizar os dados na página
+              displayWorkout(querySnapshot);
+          } else {
+              // Uma lista vazia que não veio do servidor não quer dizer que não há treinos
+              const mensagem = querySnapshot.metadata.fromCache ? 'Sem internet. Conecte-se para carregar.' : 'Nenhum treino registrado ainda.';
+              mainContainer.innerHTML = `<h1 class="text-light m-2 p-2">Todos os treinos</h1><p class="text-light m-2 p-2">${mensagem}</p>`;
+            }
+        } catch (error) {
+            mainContainer.innerHTML = '<h1 class="text-light">Ocorreu um erro ao carregar o treino.</h1>';
+            console.error("Erro ao buscar treino:", error);
+        }
+    }
 
     function displayWorkout(querySnapshot) {
       // Limpa o conteúdo placeholder do HTML
@@ -71,18 +80,3 @@ async function main() {
 }
 
 main();
-
-const userLogout = document.getElementById("lblLogout");
-
-userLogout.addEventListener("click", (event) => {
-    event.preventDefault();
-    signOut(auth).then(() => {
-        // Logout bem-sucedido.
-        console.log("Usuário deslogado com sucesso.");
-        // O onAuthStateChanged vai detectar a mudança e redirecionar automaticamente.
-    }).catch((error) => { 
-        // Ocorreu um erro no logout.
-        console.error("Erro ao fazer logout:", error);
-        alert("Erro ao tentar sair.");
-    });
-});

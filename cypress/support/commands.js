@@ -66,13 +66,20 @@ Cypress.Commands.add('clearFirestore', () => {
   })
 })
 
-// Limpa os emuladores e a sessão do Firebase, que fica no IndexedDB (o Cypress não o limpa sozinho)
+const apagarBanco = (nome) => new Cypress.Promise((resolve, reject) => {
+  const pedido = window.indexedDB.deleteDatabase(nome)
+  pedido.onsuccess = () => resolve()
+  pedido.onerror = () => reject(new Error(`Erro ao deletar o IndexedDB ${nome}`))
+})
+
+// Limpa os emuladores e o que fica no IndexedDB, que o Cypress não limpa sozinho: a sessão do Firebase e,
+// nos testes do app, a fila de treinos e o cache do Firestore
 Cypress.Commands.add('limparAmbiente', () => {
-  cy.then(() => new Cypress.Promise((resolve, reject) => {
-    const pedido = window.indexedDB.deleteDatabase('firebaseLocalStorageDb')
-    pedido.onsuccess = () => resolve()
-    pedido.onerror = () => reject(new Error('Erro ao deletar o IndexedDB do Firebase'))
-  }))
+  cy.then(async () => {
+    const bancos = await window.indexedDB.databases()
+    const nomes = bancos.map(({ name }) => name).filter((nome) => nome === 'fittrack' || nome.startsWith('firestore/'))
+    await Promise.all(['firebaseLocalStorageDb', ...nomes].map(apagarBanco))
+  })
   cy.clearFirebaseAuth()
   cy.clearFirestore()
 })
@@ -132,6 +139,30 @@ Cypress.Commands.add('criarTreino', (uid, { data, exercicios }) => {
 // Fixa a data de hoje nas páginas abertas depois deste comando. data: 'dd/MM/yyyy HH:mm'
 Cypress.Commands.add('fixarHoje', (data) => {
   cy.clock(paraData(data), ['Date'])
+})
+
+// Faz as páginas abertas depois dele se comportarem como no app do celular. A internet começa ligada
+let internet = true
+Cypress.Commands.add('simularApp', () => {
+  cy.on('window:before:load', (win) => {
+    win.CapacitorCustomPlatform = { name: 'android', plugins: {} }
+    Object.defineProperty(win.navigator, 'onLine', { configurable: true, get: () => internet })
+  })
+  cy.definirInternet(true)
+})
+
+// Liga ou corta o acesso ao Firestore, sem impedir que as páginas abram, como no app.
+// Com { percebida: false }, o celular acha que está conectado, como em um sinal fraco
+Cypress.Commands.add('definirInternet', (ligada, { percebida = true } = {}) => {
+  const enviar = (command, params) => Cypress.automation('remote:debugger:protocol', { command, params })
+  cy.then(async () => {
+    internet = ligada || !percebida
+    await enviar('Network.enable', {})
+    await enviar('Network.setBlockedURLs', { urls: ligada ? [] : ['*127.0.0.1:8080*'] })
+  })
+  cy.window({ log: false }).then((win) => {
+    if (percebida) win.dispatchEvent(new win.Event(ligada ? 'online' : 'offline'))
+  })
 })
 
 // Troca as regras de segurança do emulador. Quem usar deve restaurar as do firestore.rules no fim

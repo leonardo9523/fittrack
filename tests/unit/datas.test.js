@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatarData, generateWorkoutId, parseCustomDate, validarData } from '../../src/regras/datas.js'
+import { formatarData, generateWorkoutId, parseCustomDate, validarData, lerCampoDeData } from '../../src/regras/datas.js'
 
 // Só usa datas no fuso local, para dar o mesmo resultado na máquina e no CI (UTC)
 describe('parseCustomDate', () => {
@@ -59,5 +59,15 @@ describe('validarData', () => {
 
   it.each([['31/02/2025 08:00'], ['10/13/2025 08:00'], ['10/01/2025 25:00'], ['10/01/2025'], ['ontem']])('recusa data inválida: %s', (texto) => {
     expect(validarData(texto, agora)).toBe('Data inválida. Use o formato dd/mm/aaaa hh:mm.')
+  })
+})
+
+describe('lerCampoDeData', () => {
+  it('converte o valor do campo para o formato do app', () => {
+    expect(lerCampoDeData('2026-07-05T08:09')).toBe('05/07/2026 08:09')
+  })
+
+  it('devolve vazio quando o campo está vazio', () => {
+    expect(lerCampoDeData('')).toBe('')
   })
 })

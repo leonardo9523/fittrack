@@ -6,6 +6,7 @@ import { montarExercicioEditado, removerExercicio, validarExercicios, lerNumeroD
 import { montarExerciciosFavoritos } from './regras/favoritos.js';
 import { confirmarFavorito } from './favoritos.js';
 import { deletarTreinoDaAgenda } from './agenda_dados.js';
+import { exigirInternet } from './conexao.js';
 
 async function main() {
     //TODO: Dar oopção de salvar como treino favorito
@@ -138,6 +139,7 @@ async function main() {
             
             // << LÓGICA PARA DELETAR O EXERCÍCIO (semelhante à sua) >>
             btnDelete.addEventListener('click', async () => {
+                if (!(await exigirInternet())) return;
                 // Um treino não pode ficar sem exercícios
                 if (workoutData.performedExercises.length === 1) {
                     if (confirm(`"${exercise.titulo}" é o último exercício deste treino. Deseja deletar o treino inteiro?`)) {
@@ -262,6 +264,7 @@ async function main() {
                     alert(erro);
                     return;
                 }
+                if (!(await exigirInternet())) return;
 
                 // 2. Montar a nova lista, trocando só o exercício editado
                 const exercicios = [...workoutData.performedExercises];
@@ -304,6 +307,7 @@ async function main() {
 
         
         workoutActionsContainer.querySelector('#btnFavoriteWorkout').addEventListener('click', async () => {
+            if (!(await exigirInternet())) return;
             const tituloDigitado = prompt("Digite o título deste treino favorito:");
             if (tituloDigitado !== null) {
                 try {
@@ -326,6 +330,7 @@ async function main() {
         });
         
         workoutActionsContainer.querySelector('#btnDeleteWorkout').addEventListener('click', async () => {
+            if (!(await exigirInternet())) return;
             const confirmDelete = confirm("Você tem certeza que deseja deletar este treino permanentemente?");
             if (confirmDelete) await deletarTreino(user, workoutId);
         });

@@ -35,3 +35,9 @@ export function formatarData(data, estilo) {
         timeStyle: 'short'
     });
 }
+
+// Valor de um campo datetime-local ("aaaa-MM-ddTHH:mm") -> "dd/MM/yyyy HH:mm"
+export function lerCampoDeData(valor) {
+    const [ano, mes, dia, hora, minuto] = valor.match(/\d+/g) || [];
+    return minuto ? `${dia}/${mes}/${ano} ${hora}:${minuto}` : '';
+}

@@ -1,4 +1,4 @@
-import { db, auth } from './firebase-config.js';
+import { db, auth, noApp } from './firebase-config.js';
 import { collection, getDocs, query, doc, setDoc, Timestamp, getDoc, deleteDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { parseCustomDate, generateWorkoutId, validarData } from './regras/datas.js';
@@ -7,6 +7,8 @@ import { montarExerciciosFavoritos } from './regras/favoritos.js';
 import { confirmarFavorito } from './favoritos.js';
 import { escolherTreinoAgendado, marcarFeitoNoLote } from './agenda_dados.js';
 import { chaveDoDia } from './regras/agenda.js';
+import { conferirInternet, exigirInternet } from './conexao.js';
+import { enviarPendentes, guardarPendente, listarPendentes } from './fila_treinos.js';
 
 
 // Função principal assíncrona para organizar o código
@@ -75,6 +77,16 @@ async function main() {
         }
     }
 
+    // Sem internet, só dá para conferir o que já foi carregado. A conferência é refeita no envio
+    async function treinoExiste(referencia, conectado) {
+        try {
+            return (await getDoc(referencia)).exists();
+        } catch (error) {
+            if (conectado) throw error;
+            return false;
+        }
+    }
+
     async function criarBlocosDeExercicioTreinoFavorito(title, uid) {
         const favoriteWorkoutsDocRef = doc(db, "usuarios", uid, "favoriteWorkouts", title);
         const favoriteWorkoutSnap = await getDoc(favoriteWorkoutsDocRef);
@@ -99,6 +111,7 @@ async function main() {
     async function initializeFavoriteButtons(title, uid) {
         const btnDeleteFavorite = document.getElementById("btnDeleteFavorite");
         btnDeleteFavorite.addEventListener("click", async () => {
+            if (!(await exigirInternet())) return;
             const confirmDelete = confirm(`Você tem certeza que deseja remover esse treino favorito?`);
             if (confirmDelete) {
                 try {
@@ -353,8 +366,17 @@ async function main() {
             // Cria a referência para o novo documento de treino
             const workoutDocRef = doc(db, "usuarios", currentUser.uid, "workouts", workoutId);
 
+            // No site, conectado é sempre true e não há pendentes
+            const conectado = await conferirInternet();
+            const pendentes = await listarPendentes(currentUser.uid);
+            if (!conectado && (switchFavorite.checked || (title && switchEditFavorite.checked))) {
+                alert("Sem internet, não é possível salvar ou editar um favorito. Desmarque essa opção para guardar só o treino.");
+                btnSave.disabled = false;
+                return;
+            }
+
             // Só pode haver um treino por data e hora
-            if ((await getDoc(workoutDocRef)).exists()) {
+            if (pendentes.some((pendente) => pendente.workoutId === workoutId) || await treinoExiste(workoutDocRef, conectado)) {
                 alert(`Já existe um treino registrado em ${workoutDateString}. Escolha outra data ou horário.`);
                 btnSave.disabled = false;
                 return;
@@ -370,13 +392,25 @@ async function main() {
                 }
             }
 
-            const agendado = await escolherTreinoAgendado(currentUser.uid, jsDate);
+            const agendado = await escolherTreinoAgendado(currentUser.uid, jsDate, pendentes);
 
-            // Salva o treino e a marcação na agenda juntos, para nunca ficar só um dos dois
-            const lote = writeBatch(db);
-            lote.set(workoutDocRef, workoutData);
-            if (agendado) marcarFeitoNoLote(lote, currentUser.uid, chaveDoDia(jsDate), agendado, workoutId);
-            await lote.commit();
+            if (noApp) {
+                // O treino fica no celular até o Firestore confirmar: perder o sinal no meio não perde o registro
+                await guardarPendente({ uid: currentUser.uid, workoutId, data: jsDate, exercicios: rotina, agendado, conflito: false });
+                if (conectado) await enviarPendentes(currentUser.uid);
+                if ((await listarPendentes(currentUser.uid)).some((pendente) => pendente.workoutId === workoutId)) {
+                    alert("O treino foi guardado neste celular e será enviado quando houver internet."
+                        + (conectado && (favoriteWorkoutTitle || (title && switchEditFavorite.checked)) ? " O favorito não foi salvo." : ""));
+                    window.location.href = "registrar_novo_treino.html";
+                    return;
+                }
+            } else {
+                // Salva o treino e a marcação na agenda juntos, para nunca ficar só um dos dois
+                const lote = writeBatch(db);
+                lote.set(workoutDocRef, workoutData);
+                if (agendado) marcarFeitoNoLote(lote, currentUser.uid, chaveDoDia(jsDate), agendado, workoutId);
+                await lote.commit();
+            }
 
             console.log("Rotina salva:", rotina);
             

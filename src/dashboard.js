@@ -45,7 +45,9 @@ const exibirPontos = criarGraficoDeLinha(porId("graficoEvolucao"), {
 const exercicioEscolhido = () => exercicios.find(({ id }) => id === porId("selExercicio").value);
 
 async function carregarTreinos(uid) {
-    const { docs } = await getDocs(query(collection(db, "usuarios", uid, "workouts"), orderBy("date")));
+    const { docs, metadata } = await getDocs(query(collection(db, "usuarios", uid, "workouts"), orderBy("date")));
+    // Uma lista vazia que não veio do servidor não quer dizer que não há treinos
+    if (!docs.length && metadata.fromCache) throw new Error("Sem internet e sem treinos guardados.");
     return docs.map((treino) => ({
         id: treino.id,
         chave: chaveDoDia(treino.data().date.toDate()),
