@@ -1,8 +1,10 @@
-import { auth } from './firebase-config.js';
+import { auth, noApp } from './firebase-config.js';
 import { onAuthStateChanged } from "firebase/auth";
 import { agendarDia, carregarAgenda, carregarFavoritos, definirFolga, desmarcarFeito, liberarDia, marcarFeito, salvarRotina, voltarParaRotina } from './agenda_dados.js';
 import { exigirInternet } from './conexao.js';
+import { apagarHorario, avisosPermitidos, guardarHorario, lerHorario, pedirPermissao, programarLembretes } from './lembrete.js';
 import { chaveDoDia, dataDaChave, descreverResumo, limitesDoMes, montarMes, montarRotina, resumirMes, rotinaEmVigor, validarAgendamento, validarPeriodoDeFolga } from './regras/agenda.js';
+import { validarHorario } from './regras/lembretes.js';
 
 const SITUACOES = {
     feito: { icone: 'check_circle', texto: 'Feito' },
@@ -21,6 +23,7 @@ const painelDia = porId("painelDia");
 const formDia = porId("formDia");
 const formRotina = porId("formRotina");
 const formFolga = porId("formFolga");
+const formLembrete = porId("formLembrete");
 const linhasRotina = porId("linhasRotina");
 
 const hoje = chaveDoDia(new Date());
@@ -154,6 +157,7 @@ async function gravar(operacao) {
     try {
         if (!(await exigirInternet())) return false;
         await operacao();
+        programarLembretes(uid); // Sem await: não atrasa o calendário
         await carregarMes();
         return true;
     } catch (error) {
@@ -171,7 +175,7 @@ function mudarMes(quantidade) {
 }
 
 function alternarFormulario(formulario) {
-    [formRotina, formFolga].forEach((form) => { form.hidden = form !== formulario || !form.hidden; });
+    [formRotina, formFolga, formLembrete].forEach((form) => { form.hidden = form !== formulario || !form.hidden; });
 }
 
 porId("btnMesAnterior").addEventListener('click', () => mudarMes(-1));
@@ -236,6 +240,43 @@ formFolga.addEventListener('submit', (event) => {
     salvarFolga(true);
 });
 porId("btnRemoverFolga").addEventListener('click', () => salvarFolga(false));
+
+// O lembrete fica neste celular, então não exige internet
+porId("btnLembrete").hidden = !noApp;
+porId("btnLembrete").addEventListener('click', async () => {
+    await exibirLembrete();
+    alternarFormulario(formLembrete);
+});
+async function exibirLembrete() {
+    const horario = lerHorario(uid);
+    porId("txtHorarioLembrete").value = horario || '';
+    porId("btnDesativarLembrete").hidden = !horario;
+    porId("lblLembrete").textContent = !horario ? 'O lembrete está desativado.'
+        : await avisosPermitidos() ? `Ativo às ${horario}.`
+            : 'Os avisos do FitTrack estão bloqueados nas configurações do celular.';
+}
+formLembrete.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const horario = porId("txtHorarioLembrete").value;
+    const erro = validarHorario(horario);
+    if (erro) {
+        alert(erro);
+        return;
+    }
+    if (!(await pedirPermissao())) {
+        alert("Os avisos do FitTrack estão bloqueados. Permita as notificações nas configurações do celular e salve de novo.");
+        return;
+    }
+    guardarHorario(uid, horario);
+    const programado = await programarLembretes(uid);
+    await exibirLembrete();
+    if (!programado) alert("O horário foi salvo, mas não foi possível programar os avisos. Abra o app de novo para tentar outra vez.");
+});
+porId("btnDesativarLembrete").addEventListener('click', async () => {
+    apagarHorario(uid);
+    await programarLembretes(uid);
+    await exibirLembrete();
+});
 
 // global.js cuida do e-mail no menu, do "Sair" e do redirecionamento sem login
 onAuthStateChanged(auth, async (user) => {

@@ -70,7 +70,12 @@ export const selectors = {
   app: {
     semInternet: '#avisoSemInternet',
     pendentes: '.treino-pendente',
-    novoHorario: '.campo-novo-horario'
+    novoHorario: '.campo-novo-horario',
+    lembrete: '#btnLembrete',
+    horarioLembrete: '#txtHorarioLembrete',
+    salvarLembrete: '#btnSalvarLembrete',
+    desativarLembrete: '#btnDesativarLembrete',
+    situacaoLembrete: '#lblLembrete'
   },
   // Agenda (agenda.html). Cada dia tem data-dia="aaaa-MM-dd"
   agenda: {

@@ -39,4 +39,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Sem ela, navigator.onLine responde sempre true, mesmo em modo avião -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Lembretes na hora certa. Sem ela, o Android 14 abriria as configurações a cada programação -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 </manifest>

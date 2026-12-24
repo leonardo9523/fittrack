@@ -13,6 +13,7 @@ export async function carregarAjustes(uid, ...filtros) {
         getDocs(query(colecao(uid, "agenda"), ...filtros))
     ]);
     return {
+        doCache: rotinas.metadata.fromCache || ajustes.metadata.fromCache, // Sem resposta do servidor
         rotinas: rotinas.docs.map((rotina) => ({ desde: rotina.id, dias: rotina.data().dias })),
         ajustes: Object.fromEntries(ajustes.docs.map((ajuste) => [ajuste.id, ajuste.data()]))
     };

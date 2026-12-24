@@ -4,6 +4,7 @@ import { db, auth } from './firebase-config.js';
 import { validarNovaSenha, mensagemErroExclusao, mensagemErroTrocaSenha } from './regras/conta.js';
 import { exigirInternet } from './conexao.js';
 import { apagarPendentes } from './fila_treinos.js';
+import { apagarHorario } from './lembrete.js';
 
 const userEmail = document.getElementById("lblUserEmail");
 const emailUserPage = document.getElementById("lblEmailUserPage");
@@ -58,6 +59,7 @@ btnDeleteUser.addEventListener("click", async () => {
         await apagarColecao("usuarios", user.uid, "agenda");
         await deleteDoc(doc(db, "usuarios", user.uid));
         await apagarPendentes(user.uid);
+        apagarHorario(user.uid);
         await deleteUser(user);
         alert("Conta deletada com sucesso.");
         window.location.href = "index.html";

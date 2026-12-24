@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O halter do logo no aviso do lembrete. O Android usa só a forma e aplica a própria cor -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.38"
+        android:scaleY="0.38"
+        android:translateX="4"
+        android:translateY="22">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M49,43 V128 H40 A16,16 0 0 1 24,112 V59 A16,16 0 0 1 40,43 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M70,10 H82 A12,12 0 0 1 94,22 V67 H168 V22 A12,12 0 0 1 180,10 H192 A12,12 0 0 1 204,22 V146 A12,12 0 0 1 192,158 H180 A12,12 0 0 1 168,146 V101 H94 V146 A12,12 0 0 1 82,158 H70 A12,12 0 0 1 58,146 V22 A12,12 0 0 1 70,10 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M214,43 H223 A16,16 0 0 1 239,59 V112 A16,16 0 0 1 223,128 H214 Z" />
+    </group>
+</vector>
