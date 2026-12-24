@@ -1,5 +1,5 @@
 import { auth } from './firebase-config.js'; 
-import { signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js";
+import { signInWithEmailAndPassword, onAuthStateChanged } from "firebase/auth";
 
 
 const form = document.querySelector("form");

@@ -1,5 +1,5 @@
 import { db } from './firebase-config.js';
-import { collection, deleteField, doc, documentId, getDocs, query, setDoc, Timestamp, where, writeBatch } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
+import { collection, deleteField, doc, documentId, getDocs, query, setDoc, Timestamp, where, writeBatch } from "firebase/firestore";
 import { avaliarRegistro, chaveDoDia, dataDaChave, DIAS_PARA_REMARCAR, listarDias, somarDias } from './regras/agenda.js';
 
 const colecao = (uid, nome) => collection(db, "usuarios", uid, nome);

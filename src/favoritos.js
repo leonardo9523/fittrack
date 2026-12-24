@@ -1,5 +1,5 @@
 import { db } from './firebase-config.js';
-import { collection, getDocs } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js";
+import { collection, getDocs } from "firebase/firestore";
 import { avaliarFavorito } from './regras/favoritos.js';
 
 // Confere se o favorito pode ser salvo, avisando ou pedindo confirmação ao usuário.
