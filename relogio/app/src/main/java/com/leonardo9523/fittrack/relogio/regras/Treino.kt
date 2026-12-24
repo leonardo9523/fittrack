@@ -3,6 +3,7 @@ package com.leonardo9523.fittrack.relogio.regras
 
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
+import java.text.Normalizer
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -35,8 +36,25 @@ private fun lerSerie(serie: Any?): Serie? {
     return Serie(carga, reps)
 }
 
-fun descreverSerie(serie: Serie): String =
-    "${DecimalFormat("0.##", DecimalFormatSymbols(BRASIL)).format(serie.carga)} kg × ${serie.reps}"
+// O formato gravado no Firestore, o mesmo do site
+fun montarExercicios(exercicios: List<Exercicio>): List<Map<String, Any>> = exercicios.mapIndexed { i, exercicio ->
+    mapOf(
+        "order" to i + 1,
+        "titulo" to exercicio.titulo,
+        "sets" to exercicio.series.map { mapOf("weight" to it.carga, "reps" to it.reps) }
+    )
+}
+
+// "Supino reto", "supino  Reto " e "Supíno reto" são o mesmo exercício
+fun normalizarNome(titulo: String): String =
+    Normalizer.normalize(titulo, Normalizer.Form.NFD).replace(Regex("""\p{M}"""), "").lowercase(Locale.ROOT).trim().replace(Regex("""\s+"""), " ")
+
+// O ID são os dígitos da data, como no site: 10/01/2026 08:00 -> 100120260800
+fun montarId(data: LocalDateTime): String = data.format(DateTimeFormatter.ofPattern("ddMMyyyyHHmm"))
+
+fun descreverCarga(carga: Double): String = DecimalFormat("0.##", DecimalFormatSymbols(BRASIL)).format(carga)
+
+fun descreverSerie(serie: Serie): String = "${descreverCarga(serie.carga)} kg × ${serie.reps}"
 
 fun descreverQuantidade(exercicios: List<Exercicio>): String =
     if (exercicios.size == 1) "1 exercício" else "${exercicios.size} exercícios"

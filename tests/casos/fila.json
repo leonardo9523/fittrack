@@ -1,0 +1,32 @@
+{
+  "avaliarEnvio": [
+    {"caso":"envia quando não há treino na data e hora","exercicios":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":5}]}],"existente":null,"esperado":"enviar"},
+    {"caso":"reconhece o próprio treino","exercicios":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":5}]}],"existente":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":5}]}],"esperado":"enviado"},
+    {"caso":"reconhece com os campos em outra ordem","exercicios":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":5}]}],"existente":[{"sets":[{"reps":5,"weight":30}],"titulo":"Supino","order":1}],"esperado":"enviado"},
+    {"caso":"conflito quando muda o nome","exercicios":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":5}]}],"existente":[{"order":1,"titulo":"Remada","sets":[{"weight":30,"reps":5}]}],"esperado":"conflito"},
+    {"caso":"conflito quando muda a carga","exercicios":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":5}]}],"existente":[{"order":1,"titulo":"Supino","sets":[{"weight":32,"reps":5}]}],"esperado":"conflito"},
+    {"caso":"conflito quando mudam as repetições","exercicios":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":5}]}],"existente":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":6}]}],"esperado":"conflito"},
+    {"caso":"conflito quando há mais séries","exercicios":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":5}]}],"existente":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":5},{"weight":30,"reps":5}]}],"esperado":"conflito"},
+    {"caso":"conflito quando há uma série antiga incompleta","exercicios":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":5}]}],"existente":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":5},{"weight":null,"reps":5}]}],"esperado":"conflito"},
+    {"caso":"conflito quando há mais exercícios","exercicios":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":5}]}],"existente":[{"order":1,"titulo":"Supino","sets":[{"weight":30,"reps":5}]},{"order":2,"titulo":"Supino","sets":[{"weight":30,"reps":5}]}],"esperado":"conflito"}
+  ],
+  "podeMarcarFeito": [
+    {"caso":"o dia agendado que continua pendente","chave":"2026-07-13","agendado":{"origem":"2026-07-13","nome":"Costas","favorito":null},"ajusteDoDia":null,"ajusteDaOrigem":null,"esperado":true},
+    {"caso":"treino extra não marca","chave":"2026-07-13","agendado":null,"ajusteDoDia":null,"ajusteDaOrigem":null,"esperado":false},
+    {"caso":"dia já marcado por outro aparelho não marca","chave":"2026-07-13","agendado":{"origem":"2026-07-13","nome":"Costas","favorito":null},"ajusteDoDia":{"nome":"Costas","favorito":null,"workoutId":"130720260700"},"ajusteDaOrigem":{"nome":"Costas","favorito":null,"workoutId":"130720260700"},"esperado":false},
+    {"caso":"remarca para um dia que foi liberado antes","chave":"2026-07-14","agendado":{"origem":"2026-07-13","nome":"Costas","favorito":null},"ajusteDoDia":{"livre":true},"ajusteDaOrigem":null,"esperado":true},
+    {"caso":"não remarca se o dia original já foi remarcado","chave":"2026-07-14","agendado":{"origem":"2026-07-13","nome":"Costas","favorito":null},"ajusteDoDia":null,"ajusteDaOrigem":{"livre":true},"esperado":false},
+    {"caso":"não remarca se o dia original já foi feito","chave":"2026-07-14","agendado":{"origem":"2026-07-13","nome":"Costas","favorito":null},"ajusteDoDia":null,"ajusteDaOrigem":{"nome":"Costas","favorito":null,"workoutId":"130720260700"},"esperado":false}
+  ],
+  "aplicarPendentes": [
+    {"caso":"o dia do treino pendente aparece como feito","agenda":{"rotinas":[{"desde":"2026-07-01","dias":{"1":{"nome":"Costas","favorito":null},"3":{"nome":"Pernas","favorito":"Treino B"}}}],"ajustes":{},"treinos":[]},"pendentes":[{"workoutId":"130720260800","chave":"2026-07-13","agendado":{"origem":"2026-07-13","nome":"Costas","favorito":null}}],"chave":"2026-07-13","hoje":"2026-07-15","esperado":{"chave":"2026-07-13","situacao":"feito","nome":"Costas","favorito":null}},
+    {"caso":"o treino remarcado deixa o dia original livre","agenda":{"rotinas":[{"desde":"2026-07-01","dias":{"1":{"nome":"Costas","favorito":null},"3":{"nome":"Pernas","favorito":"Treino B"}}}],"ajustes":{},"treinos":[]},"pendentes":[{"workoutId":"140720260800","chave":"2026-07-14","agendado":{"origem":"2026-07-13","nome":"Costas","favorito":null}}],"chave":"2026-07-13","hoje":"2026-07-15","esperado":{"chave":"2026-07-13","situacao":"livre","nome":null,"favorito":null}},
+    {"caso":"o treino remarcado conta no dia em que foi feito","agenda":{"rotinas":[{"desde":"2026-07-01","dias":{"1":{"nome":"Costas","favorito":null},"3":{"nome":"Pernas","favorito":"Treino B"}}}],"ajustes":{},"treinos":[]},"pendentes":[{"workoutId":"140720260800","chave":"2026-07-14","agendado":{"origem":"2026-07-13","nome":"Costas","favorito":null}}],"chave":"2026-07-14","hoje":"2026-07-15","esperado":{"chave":"2026-07-14","situacao":"feito","nome":"Costas","favorito":null}},
+    {"caso":"o treino extra não cumpre o agendado","agenda":{"rotinas":[{"desde":"2026-07-01","dias":{"1":{"nome":"Costas","favorito":null},"3":{"nome":"Pernas","favorito":"Treino B"}}}],"ajustes":{},"treinos":[]},"pendentes":[{"workoutId":"130720260800","chave":"2026-07-13","agendado":null}],"chave":"2026-07-13","hoje":"2026-07-15","esperado":{"chave":"2026-07-13","situacao":"perdido","nome":"Costas","favorito":null}}
+  ],
+  "normalizarNome": [
+    {"caso":"ignora maiúsculas, acentos e espaços","nome":"  Supíno   RETO ","esperado":"supino reto"},
+    {"caso":"mantém nomes diferentes","nome":"Supino inclinado","esperado":"supino inclinado"},
+    {"caso":"cedilha e til","nome":"Flexão de braço","esperado":"flexao de braco"}
+  ]
+}
