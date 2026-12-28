@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O símbolo da logo, centralizado na área que nenhum formato de ícone corta -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.5"
+        android:scaleY="0.5"
+        android:translateX="29"
+        android:translateY="29.25">
+        <path
+            android:fillColor="#0083E3"
+            android:fillType="evenOdd"
+            android:pathData="M22 40 C22 34 19 25 20 16 C21 8 27 4 35 4 H65 C73 4 79 8 80 16 C81 25 78 34 78 40 C86 46 91 55 91 65 C91 77 85 87 76 93.5 a9 9 0 0 1 -5 1.5 H29 a9 9 0 0 1 -5 -1.5 C15 87 9 77 9 65 C9 55 14 46 22 40 Z M33.5 33.5 C38.5 31.5 44 30.5 50 30.5 S61.5 31.5 66.5 33.5 C67.5 28 68.5 23 68 19 C67.6 16 66 15 63 15 H37 C34 15 32.4 16 32 19 C31.5 23 32.5 28 33.5 33.5 Z M30.5 60.5 a5 5 0 0 1 7 0 L46 69 L63.5 51.5 a5 5 0 0 1 7 7 L49.5 79.5 a5 5 0 0 1 -7 0 L30.5 67.5 a5 5 0 0 1 0 -7 Z" />
+    </group>
+</vector>
