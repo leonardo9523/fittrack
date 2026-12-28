@@ -1,32 +1,31 @@
 package com.leonardo9523.fittrack.relogio
 
+import android.text.InputType
 import android.util.Log
+import android.util.TypedValue
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.widget.doAfterTextChanged
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ListHeader
@@ -73,13 +72,10 @@ fun TelaLogin(auth: FirebaseAuth) {
             item { Text(texto, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
         }
         item {
-            Campo("E-mail", email, KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Email, imeAction = ImeAction.Next)) { email = it }
+            Campo("E-mail", email, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, EditorInfo.IME_ACTION_NEXT) { email = it }
         }
         item {
-            Campo(
-                "Senha", senha, KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                KeyboardActions(onDone = { entrar() }), PasswordVisualTransformation()
-            ) { senha = it }
+            Campo("Senha", senha, InputType.TYPE_TEXT_VARIATION_PASSWORD, EditorInfo.IME_ACTION_DONE, ::entrar) { senha = it }
         }
         item {
             Button(onClick = ::entrar, enabled = !entrando, modifier = Modifier.fillMaxWidth()) {
@@ -89,30 +85,38 @@ fun TelaLogin(auth: FirebaseAuth) {
     }
 }
 
+// É um campo do Android, e não do Compose: o teclado da Samsung cobre a tela e mostra uma cópia do texto,
+// que o Compose não atualiza. Quem digitava via só a primeira letra, e o que era apagado continuava lá
 @Composable
-private fun Campo(
-    nome: String,
-    valor: String,
-    teclado: KeyboardOptions,
-    acoes: KeyboardActions = KeyboardActions.Default,
-    aparencia: VisualTransformation = VisualTransformation.None,
-    mudar: (String) -> Unit
-) {
+private fun Campo(nome: String, valor: String, tipo: Int, acao: Int, aoConcluir: () -> Unit = {}, mudar: (String) -> Unit) {
     val cores = MaterialTheme.colorScheme
+    val letra = MaterialTheme.typography.bodyMedium.fontSize.value
+    val (lateral, vertical) = with(LocalDensity.current) { 14.dp.roundToPx() to 12.dp.roundToPx() }
+    val aoMudar by rememberUpdatedState(mudar)
+    val concluir by rememberUpdatedState(aoConcluir)
     Column(Modifier.fillMaxWidth()) {
         Text(nome, Modifier.padding(start = 12.dp, bottom = 2.dp), style = MaterialTheme.typography.labelMedium)
-        BasicTextField(
-            valor, mudar,
-            Modifier.fillMaxWidth()
-                .background(cores.surfaceContainer, RoundedCornerShape(20.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp)
-                .semantics { contentDescription = nome },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = cores.onSurface),
-            cursorBrush = SolidColor(cores.primary),
-            keyboardOptions = teclado,
-            keyboardActions = acoes,
-            visualTransformation = aparencia
+        AndroidView(
+            factory = { contexto ->
+                EditText(contexto).apply {
+                    contentDescription = nome
+                    inputType = InputType.TYPE_CLASS_TEXT or tipo
+                    imeOptions = acao
+                    isSaveEnabled = false // A senha nunca vai para o estado salvo do Android
+                    background = null
+                    setPadding(lateral, vertical, lateral, vertical)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, letra)
+                    setTextColor(cores.onSurface.toArgb())
+                    setText(valor)
+                    doAfterTextChanged { aoMudar(it.toString()) }
+                    // false: o Android ainda fecha o teclado ou passa para o próximo campo
+                    setOnEditorActionListener { _, recebida, _ ->
+                        if (recebida == EditorInfo.IME_ACTION_DONE) concluir()
+                        false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().background(cores.surfaceContainer, RoundedCornerShape(20.dp))
         )
     }
 }

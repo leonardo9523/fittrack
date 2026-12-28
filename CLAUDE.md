@@ -120,6 +120,7 @@ Na versão de desenvolvimento, `adb reverse tcp:9099 tcp:9099` e `adb reverse tc
 - As versões seguem o app do celular: `debug` ("FitTrack Dev") usa os emuladores, e `release` ("FitTrack"), o Firebase real. A assinatura usa a mesma chave de `~/.fittrack/`.
 - A versão `release` precisa de `relogio/google-services.json`, que não é versionado. Para baixá-lo de novo: `firebase apps:sdkconfig ANDROID <id do app> --out relogio/google-services.json`. Sem ele, o app compila, mas não abre.
 - As leituras mostram na hora o que está guardado no relógio e se atualizam sozinhas. Com a tela apagada elas param, para poupar bateria.
+- Campo de texto é o `EditText` do Android, como em `TelaLogin.kt`, e não o do Compose: o teclado da Samsung mostra uma cópia do texto, que o Compose não atualiza. O emulador usa outro teclado e não mostra essa falha.
 - A tela é redonda: texto alinhado à esquerda perto da borda é cortado. Confira tela nova no emulador do relógio.
 - O emulador do Firebase é acessado com `adb reverse`, como no app do celular.
 
