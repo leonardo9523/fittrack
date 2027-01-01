@@ -71,11 +71,15 @@ export function descreverTempo(segundos) {
 
 export const descreverDistancia = (metros) => `${comVirgula(metros / 1000, 3)} km`;
 
+// Em km/h. Uma única divisão, de inteiros: o mesmo ritmo em distâncias diferentes dá exatamente o mesmo valor
+export const calcularVelocidade = (segundos, metros) => (metros * 3600) / (segundos * 1000);
+
 // "6:00 min/km (10 km/h)"
-export function descreverRitmo(segundos, metros) {
-    const porKm = Math.round(segundos / (metros / 1000));
-    return `${Math.floor(porKm / 60)}:${doisDigitos(porKm % 60)} min/km (${comVirgula(metros / segundos * 3.6, 1)} km/h)`;
+export function descreverVelocidade(velocidade) {
+    const porKm = Math.round(3600 / velocidade);
+    return `${Math.floor(porKm / 60)}:${doisDigitos(porKm % 60)} min/km (${comVirgula(velocidade, 1)} km/h)`;
 }
+export const descreverRitmo = (segundos, metros) => descreverVelocidade(calcularVelocidade(segundos, metros));
 
 // "30 min · 5 km · nível 2"
 export const descreverTiro = ({ seconds, meters, level }) => [
@@ -89,4 +93,29 @@ export function resumirCardio(exercicios) {
     if (!exercicios.some(ehCardio)) return null;
     const { segundos, metros } = somarCardio(exercicios);
     return [descreverTempo(segundos), metros > 0 && descreverDistancia(metros)].filter(Boolean).join(' · ');
+}
+
+const META_MAXIMA = 7 * 24 * 60;
+
+// A meta é em minutos por semana. Em branco, fica sem meta. Devolve { meta } ou { erro }
+export function lerMeta(texto) {
+    if (!texto.trim()) return { meta: null };
+    const meta = Number(texto);
+    if (!Number.isInteger(meta) || meta < 1 || meta > META_MAXIMA) {
+        return { erro: `A meta deve ser um número inteiro de minutos, de 1 a ${META_MAXIMA.toLocaleString('pt-BR')}. Deixe em branco para ficar sem meta.` };
+    }
+    return { meta };
+}
+
+// Os minutos da semana, sem arredondar para cima: a meta só é cumprida com o tempo completo
+export function descreverMeta(minutos, meta) {
+    const feitos = Math.floor(minutos);
+    const escrever = (valor) => valor.toLocaleString('pt-BR');
+    if (!meta) return { valor: `${escrever(feitos)} min`, detalhe: 'Sem meta definida.', porcentagem: null };
+    const restam = meta - feitos;
+    return {
+        valor: `${escrever(feitos)} de ${escrever(meta)} min`,
+        detalhe: restam > 0 ? `${restam === 1 ? 'Falta' : 'Faltam'} ${escrever(restam)} min nesta semana.` : 'Meta da semana cumprida!',
+        porcentagem: Math.min(100, Math.floor(feitos / meta * 100))
+    };
 }

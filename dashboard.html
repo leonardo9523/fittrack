@@ -108,7 +108,32 @@
                     <section class="card rounded-4 p-3 h-100 agenda-cartao">
                         <h2 class="dashboard-title">Volume</h2>
                         <div id="graficoVolume"></div>
-                        <p class="mt-2 mb-0">Soma de carga × repetições. Exercícios de peso corporal (carga 0) não entram.</p>
+                        <p class="mt-2 mb-0">Soma de carga × repetições. Exercícios de peso corporal (carga 0) e cardio não entram.</p>
+                    </section>
+                </div>
+                <div class="col-12 col-lg-6" id="cartaoMinutos" hidden>
+                    <section class="card rounded-4 p-3 h-100 agenda-cartao">
+                        <h2 class="dashboard-title">Tempo de cardio</h2>
+                        <div id="graficoMinutos"></div>
+                        <p class="mt-2 mb-0">As pausas entre tiros não entram.</p>
+                    </section>
+                </div>
+                <div class="col-12 col-lg-6">
+                    <section class="card rounded-4 p-3 h-100 agenda-cartao" id="cartaoMeta">
+                        <h2 class="dashboard-title">Cardio nesta semana</h2>
+                        <p class="numero-valor" id="lblMeta"></p>
+                        <div class="progress my-2" id="barraMeta" role="progressbar" aria-label="Meta semanal de cardio" aria-valuemin="0" aria-valuemax="100" hidden>
+                            <div class="progress-bar"></div>
+                        </div>
+                        <p id="lblDetalheMeta"></p>
+                        <div><button type="button" class="btn btn-outline-light" id="btnMudarMeta" hidden></button></div>
+                        <form id="formMeta" hidden novalidate>
+                            <label class="form-label text-light" for="txtMeta">Minutos por semana</label>
+                            <input type="number" inputmode="numeric" min="1" step="1" class="form-control bg-dark border-secondary text-light" id="txtMeta">
+                            <p class="form-text text-light">De domingo a sábado. Deixe em branco para ficar sem meta.</p>
+                            <button type="submit" class="btn btn-success" id="btnSalvarMeta">Salvar</button>
+                            <button type="button" class="btn btn-outline-light" id="btnCancelarMeta">Cancelar</button>
+                        </form>
                     </section>
                 </div>
             </div>
@@ -118,6 +143,12 @@
                 <h2 class="dashboard-title">Evolução</h2>
                 <label class="form-label text-light" for="selExercicio">Exercício</label>
                 <select class="form-select bg-dark border-secondary text-light mb-3" id="selExercicio"></select>
+                <div class="btn-group mb-3" id="opcoesDeMarca" role="group" aria-label="Marca do gráfico" hidden>
+                    <input type="radio" class="btn-check" name="marca" id="marcaDistancia" value="distancia" autocomplete="off" checked>
+                    <label class="btn btn-outline-light" for="marcaDistancia">Distância</label>
+                    <input type="radio" class="btn-check" name="marca" id="marcaRitmo" value="ritmo" autocomplete="off">
+                    <label class="btn btn-outline-light" for="marcaRitmo">Ritmo</label>
+                </div>
                 <div id="graficoEvolucao"></div>
                 <p class="mb-0" id="lblSemEvolucao" hidden>Nenhum treino deste exercício no período.</p>
                 <p class="mt-2 mb-0" id="lblMedida"></p>
