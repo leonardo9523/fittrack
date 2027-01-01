@@ -63,7 +63,7 @@ cd relogio && ./gradlew assembleDebug            # ou assembleRelease
 | `usuario.html` | `usuario.js` | Alterar senha e deletar conta |
 | `dashboard.html` | `dashboard.js` | Números do histórico e gráficos de frequência, volume e evolução, com escolha de período, e recordes pessoais |
 
-- As regras puras (datas, agenda, montagem de treinos e favoritos, validação de senha, mensagens de erro) ficam em `src/regras/`. Esses módulos não acessam DOM nem Firebase: recebem e devolvem valores. As páginas leem a tela, chamam as regras e gravam. `src/favoritos.js` reúne a conferência de favoritos usada pelo registro e pelo detalhe, e `src/agenda_dados.js` reúne as leituras e gravações da agenda.
+- As regras puras (datas, agenda, montagem de treinos e favoritos, validação de senha, mensagens de erro) ficam em `src/regras/`. Esses módulos não acessam DOM nem Firebase: recebem e devolvem valores. As páginas leem a tela, chamam as regras e gravam. `src/favoritos.js` reúne a conferência de favoritos usada pelo registro e pelo detalhe, e `src/agenda_dados.js` reúne as leituras e gravações da agenda. `src/campos_cardio.js` tem os campos dos tiros, usados no registro e na edição.
 - O símbolo da logo (kettlebell com check, `#0083E3`) está em `public/Img/icone.svg` e é repetido em `public/Img/logo.png`, com o nome, e nos vetores dos apps: `ic_kettlebell.xml` nos dois, `ic_lembrete.xml` no celular e `ic_treino.xml` no relógio. Ao mudar um, mude todos.
 - `noApp`, exportado por `src/firebase-config.js`, diz se a página está no app do celular. É o único lugar que faz essa distinção.
 - Os gráficos são SVG próprio (`src/grafico.js`), sem biblioteca. Cada um repete os valores em uma tabela, que é o que os testes conferem.
@@ -114,7 +114,7 @@ Na versão de desenvolvimento, `adb reverse tcp:9099 tcp:9099` e `adb reverse tc
 
 - `relogio/` é um projeto próprio, em Kotlin com Compose para Wear OS. Tem login próprio e funciona sem o celular.
 - `regras/` tem as regras puras, sem Android nem Firebase. `Dados.kt` lê o Firestore, `MainActivity.kt` cuida da navegação, e `Telas.kt`, `TelasTreino.kt`, `Finalizar.kt` e `TelaLogin.kt`, das telas.
-- **As regras da agenda e da fila existem em dois lugares:** `src/regras/agenda.js` e `src/regras/fila.js`, no site, e `regras/Agenda.kt` e `regras/Fila.kt`, no relógio. Os casos de `tests/casos/` são conferidos pelos dois. Ao mudar uma regra, mude os casos primeiro.
+- **As regras da agenda e da fila existem em dois lugares:** `src/regras/agenda.js` e `src/regras/fila.js`, no site, e `regras/Agenda.kt` e `regras/Fila.kt`, no relógio. O mesmo vale para os textos de cardio, em `src/regras/cardio.js` e `regras/Treino.kt`. Os casos de `tests/casos/` são conferidos pelos dois. Ao mudar uma regra, mude os casos primeiro.
 - `Sessao.kt` guarda o treino em andamento e os que aguardam envio em um único arquivo por usuário, gravado a cada mudança, e envia em transação, com treino e agenda juntos.
 - `ServicoTreino.kt` existe só durante um treino: conta o descanso e vibra com a tela apagada, e deixa o app à mão no mostrador. A vibração é do tipo alarme, porque o Android ignora as outras com o app fora da tela.
 - Na transação do Firestore para Android, não leia duas vezes o mesmo documento: se ele não existir, a gravação falha sempre. O site não tem essa limitação.
@@ -130,13 +130,15 @@ Na versão de desenvolvimento, `adb reverse tcp:9099 tcp:9099` e `adb reverse tc
 ```
 Exercicios/{id}                            { Titulo }   # catálogo do autocomplete
 usuarios/{uid}                             { email, criadoEm }
-usuarios/{uid}/workouts/{workoutId}        { date, performedExercises: [{ order, titulo, sets: [{ weight, reps }] }] }
-usuarios/{uid}/favoriteWorkouts/{título}   { title, exercises: [{ order, titulo }] }
+usuarios/{uid}/workouts/{workoutId}        { date, performedExercises: [{ order, titulo, sets: [{ weight, reps }], cardio }] }
+usuarios/{uid}/favoriteWorkouts/{título}   { title, exercises: [{ order, titulo, cardio }] }   # cardio: true ou ausente
 usuarios/{uid}/rotinas/{aaaa-MM-dd}        { dias: { "1": { nome, favorito } } }   # vale a partir da data; 0 = domingo
 usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga, workoutId }   # só dias que fogem da rotina ou foram feitos
 ```
 
 `workoutId` são os dígitos da data (`dd/MM/yyyy HH:mm` → `ddMMyyyyHHmm`). O título do favorito é o ID do documento.
+
+`cardio` só existe no exercício de cardio, e é ele que define o tipo: `[{ seconds, meters, level }]`, um item por tiro, com segundos e metros inteiros. `meters` e `level` só são gravados se informados. O cardio mantém `sets: []`, porque versões antigas dos apps leem esse campo.
 
 ## Regras de negócio (confirmadas pelo autor)
 
@@ -149,8 +151,14 @@ usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga, worko
 - Exercício sem nenhuma série também gera aviso e bloqueia o salvamento.
 - Um treino não pode ficar sem exercícios: ao deletar o último, o app oferece deletar o treino inteiro.
 
+**Cardio**
+- É um exercício do treino, junto com a musculação ou sozinho, e segue as mesmas regras de data, agenda e envio sem internet. O tipo é escolhido em cada bloco do registro e não muda na edição.
+- Tem de 1 a 20 tiros; com 1, é contínuo, e a tela não fala em tiro. A pausa entre tiros não é registrada.
+- O tempo é obrigatório e maior que 0, em minutos inteiros e de 0 a 59 segundos. Distância (maior que 0) e inclinação ou nível (0 ou mais) são opcionais. Valor inválido gera aviso e bloqueia o salvamento.
+- As sugestões de nome vêm do app, em `src/regras/cardio.js`, e não do catálogo.
+
 **Favoritos**
-- Guardam só os exercícios e a ordem, sem cargas e repetições.
+- Guardam só os exercícios, a ordem e quais são cardio, sem cargas, repetições, tempos e distâncias.
 - Máximo de 5 por usuário; o app deve impedir a criação do 6º.
 - Título já existente: pedir confirmação antes de substituir, o que é permitido mesmo com 5 favoritos.
 - Título é obrigatório e não pode ter `/`, porque é o ID do documento.
@@ -225,7 +233,7 @@ Nenhuma no momento. Ao encontrar uma, registre-a aqui com o teste em `it.skip` o
 
 **E2E** (`cypress/e2e/`)
 
-- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `favoritos`, `historico`, `agenda` (calendário, rotina e folga), `agenda_treino` (treino feito e remarcação), `agenda_inicio` (cartão da tela inicial), `registro_offline` (app sem internet), `lembrete` (avisos do app), `dashboard` e `usuario`.
+- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `cardio` (registro, edição e favorito), `favoritos`, `historico`, `agenda` (calendário, rotina e folga), `agenda_treino` (treino feito e remarcação), `agenda_inicio` (cartão da tela inicial), `registro_offline` (app sem internet), `lembrete` (avisos do app), `dashboard` e `usuario`.
 - Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.
 - Mantenha os arquivos com até uns 15 testes ativos: com muitos testes seguidos, o navegador do Cypress já travou por falta de memória.
 - `Cypress.env()` não existe mais: leia variáveis com `cy.env([...])`, como no `before` de `commands.js`.
@@ -259,6 +267,8 @@ Comandos em `cypress/support/commands.js` (`project` = `{ email, senha }`):
 | `abrirRegistroDeTreino()` | Abre `rotina_treino.html` e espera o catálogo do autocomplete |
 | `informarData('dd/MM/yyyy HH:mm')` | Preenche a data do treino |
 | `preencherExercicio(indice, { nome, series: [{ carga, reps }] })` | Preenche um bloco; `''` deixa o campo em branco |
+| `preencherCardio(indice, { nome, tiros: [{ minutos, segundos, km, nivel }] })` | Muda o bloco para cardio e o preenche, só com os campos informados |
+| `preencherTiros(tiros)` | Ajusta a quantidade e preenche os tiros, dentro de um `.within()` |
 | `validarExercicio(indice, { titulo, sets })` | Confere um exercício em `treino.html` |
 | `responderPrompt(texto)` | Responde ao `prompt` das páginas abertas depois dele; `null` cancela |
 | `observarAlertas()` / `responderConfirmacao(bool)` | Registram em `@alerta` e `@confirmacao` |

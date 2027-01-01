@@ -10,7 +10,7 @@ import org.junit.Test
 class FilaTest {
     private val casos = Casos("fila.json")
 
-    @Test fun avaliarEnvio() = casos.cada("avaliarEnvio", 9) { nome, caso ->
+    @Test fun avaliarEnvio() = casos.cada("avaliarEnvio", 17) { nome, caso ->
         val exercicios = lerExercicios(converter(caso.get("exercicios")))
         assertEquals(nome, caso.getString("esperado").uppercase(), avaliarEnvio(exercicios, converter(caso.get("existente"))).name)
     }

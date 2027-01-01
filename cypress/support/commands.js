@@ -288,6 +288,29 @@ Cypress.Commands.add('preencherExercicio', (indice, { nome, series }) => {
   })
 })
 
+// tiros: [{ minutos, segundos, km, nivel }], só com os campos a preencher
+Cypress.Commands.add('preencherTiros', (tiros) => {
+  cy.get(selectors.workout.seriesCount).type(`{selectall}${tiros.length}`)
+  cy.get(selectors.workout.tiro).should('have.length', tiros.length)
+  tiros.forEach((tiro, i) => Object.entries(tiro).forEach(([campo, valor]) => {
+    cy.get(selectors.workout[campo]).eq(i).type(`{selectall}${valor}`)
+  }))
+})
+
+// Muda o bloco do índice informado para cardio e o preenche
+Cypress.Commands.add('preencherCardio', (indice, { nome, tiros }) => {
+  cy.get(selectors.workout.exerciseBlock).eq(indice).within(() => {
+    cy.get(selectors.workout.cardio).click()
+    if (nome) {
+      cy.preencherCampo(selectors.workout.exerciseName, nome)
+      // As sugestões ficam sobre o campo seguinte e se fecham com um clique fora delas
+      cy.get('h2').first().click()
+      cy.get(selectors.workout.autocompleteItem).should('not.exist')
+    }
+    cy.preencherTiros(tiros)
+  })
+})
+
 // Registra os alertas no alias @alerta
 Cypress.Commands.add('observarAlertas', () => {
   cy.on('window:alert', cy.stub().as('alerta'))

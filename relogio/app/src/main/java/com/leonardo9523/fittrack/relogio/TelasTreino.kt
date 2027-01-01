@@ -49,7 +49,7 @@ import com.leonardo9523.fittrack.relogio.regras.Posicao
 import com.leonardo9523.fittrack.relogio.regras.SerieEmCurso
 import com.leonardo9523.fittrack.relogio.regras.descreverCarga
 import com.leonardo9523.fittrack.relogio.regras.descreverData
-import com.leonardo9523.fittrack.relogio.regras.descreverSerie
+import com.leonardo9523.fittrack.relogio.regras.descreverFeitos
 import com.leonardo9523.fittrack.relogio.regras.podeTirarSerie
 import com.leonardo9523.fittrack.relogio.regras.proxima
 import kotlin.math.ceil
@@ -282,7 +282,7 @@ fun TelaPendente(pendente: Pendente, mudarHorario: () -> Unit, excluir: () -> Un
         itemsIndexed(pendente.exercicios) { _, exercicio ->
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(exercicio.titulo, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                exercicio.series.forEach { Text(descreverSerie(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                descreverFeitos(exercicio).forEach { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
         item { OutlinedButton(excluir, Modifier.fillMaxWidth()) { Text("Excluir treino", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) } }

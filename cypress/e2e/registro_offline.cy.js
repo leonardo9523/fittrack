@@ -1,4 +1,4 @@
-import { project, remada, selectors, supino, treinoPadrao } from '../support/dados'
+import { bicicleta, corrida, project, remada, selectors, supino, treinoPadrao } from '../support/dados'
 
 const { app, detail, home, user, workout } = selectors
 const GUARDADO = 'O treino foi guardado neste celular e será enviado quando houver internet.'
@@ -66,6 +66,26 @@ describe('Registro sem internet no app do celular', () => {
       expect(treino.date).to.deep.equal(new Date(2026, 0, 10, 8, 0))
       expect(treino.performedExercises).to.deep.equal([{ order: 1, ...supino }])
     })
+  })
+
+  it('sem internet, guarda o cardio com tempo, distância e nível', () => {
+    cy.definirInternet(false)
+    cy.abrirRegistroDeTreino()
+    cy.informarData(treinoPadrao.data)
+    cy.preencherCardio(0, { nome: 'Corrida', tiros: [{ minutos: 30, km: 5, nivel: 1.5 }] })
+    cy.get(workout.addExercise).click()
+    cy.preencherCardio(1, { nome: 'Bicicleta', tiros: [{ minutos: 1, km: 0.5 }, { segundos: 45 }] })
+    cy.get(workout.save).click()
+    cy.location('pathname').should('eq', '/registrar_novo_treino.html')
+    cy.get(app.pendentes).should('have.length', 1)
+      .and('contain.text', 'Exercícios: 2 · Cardio: 31 min 45 s · 5,5 km')
+      .and('contain.text', 'Corrida: 30 min · 5 km · nível 1,5')
+      .and('contain.text', 'Bicicleta: 1 min · 0,5 km, 45 s')
+      .and('not.contain.text', 'Séries')
+
+    cy.definirInternet(true)
+    cy.get(app.pendentes).should('not.exist')
+    lerTreinos().its(0).its('performedExercises').should('deep.equal', [{ order: 1, ...corrida }, { order: 2, ...bicicleta }])
   })
 
   it('com sinal que não responde, também guarda o treino', () => {

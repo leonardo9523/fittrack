@@ -2,6 +2,7 @@
 import { escolherTreinoAgendado } from './agenda_dados.js';
 import { descartarPendente, enviarPendentes, listarPendentes, mudarHorario } from './fila_treinos.js';
 import { chaveDoDia } from './regras/agenda.js';
+import { descreverTiro, ehCardio, resumirCardio } from './regras/cardio.js';
 import { formatarData, generateWorkoutId, lerCampoDeData, parseCustomDate, validarData } from './regras/datas.js';
 import { contarSeries } from './regras/treino.js';
 
@@ -57,11 +58,15 @@ export async function exibirPendentes(uid) {
 function criarCartao(pendente) {
     const { uid, data, exercicios, conflito } = pendente;
     const cartao = criar('div', 'card agenda-cartao rounded-4 p-3 mt-3 treino-pendente');
+    const series = contarSeries(exercicios);
+    const cardio = resumirCardio(exercicios);
+    const resumo = [`Exercícios: ${exercicios.length}`, (series > 0 || !cardio) && `Séries: ${series}`, cardio && `Cardio: ${cardio}`];
     const detalhes = criar('details', 'text-light mb-3');
     detalhes.append(
-        criar('summary', '', `Exercícios: ${exercicios.length} · Séries: ${contarSeries(exercicios)}`),
-        ...exercicios.map(({ titulo, sets }) =>
-            criar('div', 'mt-2', `${titulo}: ${sets.map(({ weight, reps }) => `${weight} kg × ${reps}`).join(', ')}`))
+        criar('summary', '', resumo.filter(Boolean).join(' · ')),
+        ...exercicios.map((exercicio) => criar('div', 'mt-2', `${exercicio.titulo}: ${ehCardio(exercicio)
+            ? exercicio.cardio.map(descreverTiro).join(', ')
+            : exercicio.sets.map(({ weight, reps }) => `${weight} kg × ${reps}`).join(', ')}`))
     );
     cartao.append(
         criar('h3', 'dashboard-title', formatarData(data, 'long')),

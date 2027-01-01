@@ -2,6 +2,7 @@ import { getDocs, query, collection, orderBy } from "firebase/firestore";
 import { auth, db } from './firebase-config.js'; 
 import { onAuthStateChanged } from "firebase/auth";
 import { formatarData } from './regras/datas.js';
+import { resumirCardio } from './regras/cardio.js';
 import { contarSeries } from './regras/treino.js';
 
 async function main() {
@@ -57,6 +58,8 @@ async function main() {
 
             const totalDeSeries = contarSeries(doc.data().performedExercises);
 
+            const cardio = resumirCardio(doc.data().performedExercises);
+
             const workoutDate = doc.data().date.toDate(); // Converte Timestamp do Firestore para Date do JS
             const formattedDate = formatarData(workoutDate, 'short');
 
@@ -67,7 +70,8 @@ async function main() {
                 <div class="card card-animado rounded-4 p-4 m-4 shadow text-center" style="background-color: #212529;">
                     <h2>Treino de ${formattedDate}</h2>
                     <p class="text-light m-0">Quantidade de exercícios: <strong>${totalDeExercicios}</strong></p>
-                    <p class="text-light m-0">Quantidade de séries: <strong>${totalDeSeries}</strong></p>
+                    ${cardio && !totalDeSeries ? '' : `<p class="text-light m-0">Quantidade de séries: <strong>${totalDeSeries}</strong></p>`}
+                    ${cardio ? `<p class="text-light m-0">Cardio: <strong>${cardio}</strong></p>` : ''}
                 </div>
             `;
             card.addEventListener('click', () => {
