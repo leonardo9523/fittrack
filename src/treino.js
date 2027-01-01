@@ -3,7 +3,9 @@ import { doc, getDoc, getDocs, updateDoc, query, collection, setDoc } from "fire
 import { onAuthStateChanged } from "firebase/auth";
 import { formatarData } from './regras/datas.js';
 import { montarExercicioEditado, removerExercicio, validarExercicios, lerNumeroDeSeries, redimensionarSeries, filtrarExercicios } from './regras/treino.js';
+import { descreverDistancia, descreverRitmo, descreverTempo, desmontarTiros, ehCardio, resumirCardio, SUGESTOES_DE_CARDIO } from './regras/cardio.js';
 import { montarExerciciosFavoritos } from './regras/favoritos.js';
+import { lerTiros, prepararTiros } from './campos_cardio.js';
 import { confirmarFavorito } from './favoritos.js';
 import { deletarTreinoDaAgenda } from './agenda_dados.js';
 import { exigirInternet } from './conexao.js';
@@ -78,7 +80,8 @@ async function main() {
         }
 
         workoutData.performedExercises.forEach((exercise) => {
-            let setsHtmlView = '';
+            const cardio = ehCardio(exercise);
+            let setsHtmlView = cardio ? descreverCardio(exercise) : '';
             exercise.sets.forEach((set, index) => {
                 setsHtmlView += `
                     <div class="mb-2 text-start">
@@ -113,7 +116,7 @@ async function main() {
                         <ul class="list-group position-absolute w-100" style="z-index: 1000;"></ul>
                     </div>
                     <div class="my-3 text-start">
-                        <label class="form-label text-light">Número de séries</label>
+                        <label class="form-label text-light">${cardio ? 'Número de tiros (1 se for contínuo)' : 'Número de séries'}</label>
                         <input type="number" class="form-control bg-dark border-secondary text-light num-series-input" min="1" max="10" value="${exercise.sets.length}">
                     </div>
                     
@@ -165,6 +168,7 @@ async function main() {
             });
 
             // << LÓGICA PARA ENTRAR NO MODO DE EDIÇÃO >>
+            let desligarTiros = () => {};
             btnEdit.addEventListener('click', () => {
                 cardView.hidden = true;
                 cardEdit.hidden = false;
@@ -189,14 +193,19 @@ async function main() {
                     });
                 }
                 
-                // << Gera os inputs das séries iniciais >>
-                generateSeriesInputs(exercise.sets);
+                // << Gera os inputs das séries iniciais. No cardio, os tiros cuidam também da mudança de quantidade >>
+                if (cardio) {
+                    desligarTiros();
+                    desligarTiros = prepararTiros(numSeriesInput, seriesInputsContainer, desmontarTiros(exercise.cardio));
+                } else {
+                    generateSeriesInputs(exercise.sets);
+                }
 
                 // << LÓGICA DO AUTOCOMPLETE (adaptada para este card) >>
                 titleInput.addEventListener("input", () => {
                     autocompleteList.innerHTML = "";
 
-                    const filtered = filtrarExercicios(exercises, titleInput.value);
+                    const filtered = filtrarExercicios(cardio ? SUGESTOES_DE_CARDIO : exercises, titleInput.value);
                     filtered.forEach(ex => {
                         const li = document.createElement("li");
                         li.className = "list-group-item list-group-item-action bg-dark text-light border-secondary";
@@ -211,7 +220,7 @@ async function main() {
                 });
 
                 // << LÓGICA PARA GERAR INPUTS DE SÉRIES (adaptada para este card) >>
-                numSeriesInput.addEventListener('input', () => {
+                if (!cardio) numSeriesInput.addEventListener('input', () => {
                     const num = lerNumeroDeSeries(numSeriesInput.value);
                     if (num === null) {
                         seriesInputsContainer.innerHTML = '';
@@ -251,7 +260,7 @@ async function main() {
                 const weightInputs = cardEdit.querySelectorAll('.weight-input');
                 const repsInputs = cardEdit.querySelectorAll('.reps-input');
 
-                const series = Array.from(weightInputs, (weightInput, i) => ({
+                const valores = cardio ? lerTiros(cardEdit) : Array.from(weightInputs, (weightInput, i) => ({
                     carga: weightInput.value,
                     reps: repsInputs[i].value
                 }));
@@ -259,7 +268,7 @@ async function main() {
                 const indice = workoutData.performedExercises.indexOf(exercise);
 
                 // 1. Conferir os dados do formulário
-                const erro = validarExercicios([{ titulo: titleInput.value, series }], indice + 1);
+                const erro = validarExercicios([{ titulo: titleInput.value, [cardio ? 'tiros' : 'series']: valores }], indice + 1);
                 if (erro) {
                     alert(erro);
                     return;
@@ -268,7 +277,7 @@ async function main() {
 
                 // 2. Montar a nova lista, trocando só o exercício editado
                 const exercicios = [...workoutData.performedExercises];
-                exercicios[indice] = montarExercicioEditado(exercise, titleInput.value, series, indice + 1);
+                exercicios[indice] = montarExercicioEditado(exercise, titleInput.value, valores, indice + 1);
 
                 // 3. Enviar a atualização para o Firestore
                 const workoutDocRef = doc(db, "usuarios", user.uid, "workouts", workoutId);
@@ -334,6 +343,20 @@ async function main() {
             const confirmDelete = confirm("Você tem certeza que deseja deletar este treino permanentemente?");
             if (confirmDelete) await deletarTreino(user, workoutId);
         });
+    }
+
+    function descreverCardio(exercise) {
+        const { cardio } = exercise;
+        const tiros = cardio.map(({ seconds, meters, level }, index) => `
+            <div class="mb-2 text-start">
+                ${cardio.length > 1 ? `<h4 class="text-light mb-1">Tiro ${index + 1}</h4>` : ''}
+                <p class="text-light m-0">Tempo: <strong>${descreverTempo(seconds)}</strong></p>
+                ${meters === undefined ? '' : `<p class="text-light m-0">Distância: <strong>${descreverDistancia(meters)}</strong></p>
+                <p class="text-light m-0">Ritmo: <strong>${descreverRitmo(seconds, meters)}</strong></p>`}
+                ${level === undefined ? '' : `<p class="text-light m-0">Inclinação ou nível: <strong>${level.toLocaleString('pt-BR')}</strong></p>`}
+            </div>
+        `).join('');
+        return tiros + (cardio.length > 1 ? `<p class="text-light text-start m-0 cardio-total">Total: <strong>${resumirCardio([exercise])}</strong></p>` : '');
     }
 
     async function deletarTreino(user, workoutId) {

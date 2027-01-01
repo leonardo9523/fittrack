@@ -1,9 +1,15 @@
+import { ehCardio } from './cardio.js';
+
 const MAX_FAVORITOS = 5;
 
-// Um favorito guarda só os exercícios e a ordem, sem cargas e repetições
+// Um favorito guarda só os exercícios, a ordem e quais são cardio, sem cargas, repetições, tempos e distâncias
 // (exercícios antigos podem não ter order: nesse caso vale a posição na lista)
 export function montarExerciciosFavoritos(exercicios) {
-    return exercicios.map(({ titulo, order }, i) => ({ titulo, order: order ?? i + 1 }));
+    return exercicios.map((exercicio, i) => ({
+        titulo: exercicio.titulo,
+        order: exercicio.order ?? i + 1,
+        ...(ehCardio(exercicio) && { cardio: true })
+    }));
 }
 
 // Decide o que fazer com um novo favorito. Devolve { erro }, { confirmar } (a pergunta ao usuário)

@@ -37,6 +37,46 @@ describe('montarExercicios', () => {
   })
 })
 
+describe('cardio no treino', () => {
+  const tiro = (minutos, km = '') => ({ minutos, segundos: '', km, nivel: '' })
+
+  it('monta um treino misto na ordem informada', () => {
+    const exercicios = montarExercicios([
+      { titulo: 'Supino', series: [{ carga: '30', reps: '5' }] },
+      { titulo: ' Corrida ', tiros: [tiro('30', '5')] }
+    ])
+    expect(exercicios).toStrictEqual([
+      { order: 1, titulo: 'Supino', sets: [{ weight: 30, reps: 5 }] },
+      // As versões do app anteriores ao cardio leem sets
+      { order: 2, titulo: 'Corrida', sets: [], cardio: [{ seconds: 1800, meters: 5000 }] }
+    ])
+    expect(contarSeries(exercicios)).toBe(1)
+  })
+
+  it('a edição mantém o tipo e a ordem', () => {
+    const original = { order: 2, titulo: 'Corrida', sets: [], cardio: [{ seconds: 1800, meters: 5000 }] }
+    expect(montarExercicioEditado(original, 'Esteira', [tiro('20')], 1))
+      .toStrictEqual({ order: 2, titulo: 'Esteira', sets: [], cardio: [{ seconds: 1200 }] })
+  })
+
+  it.each([
+    ['o cardio contínuo sem falar em tiro', [{ titulo: 'Corrida', tiros: [tiro('')] }], 'Corrida: informe o tempo.'],
+    ['o número do tiro', [{ titulo: 'Corrida', tiros: [tiro('1'), tiro('')] }], 'Corrida, tiro 2: informe o tempo.'],
+    ['a falta dos tiros', [{ titulo: 'Corrida', tiros: [] }], 'Corrida: informe o número de tiros (1 a 20).'],
+    ['o cardio sem nome', [{ titulo: ' ', tiros: [tiro('30')] }], 'Exercício 1: informe o nome.'],
+    ['a musculação depois de um cardio certo', [{ titulo: 'Corrida', tiros: [tiro('30')] }, { titulo: 'Supino', series: [] }],
+      'Supino: informe o número de séries (1 a 10).']
+  ])('a validação aponta %s', (_, blocos, mensagem) => {
+    expect(validarExercicios(blocos)).toBe(mensagem)
+  })
+
+  it('aceita até 20 tiros e mantém os preenchidos ao mudar a quantidade', () => {
+    expect(lerNumeroDeSeries('20', 20)).toBe(20)
+    expect(lerNumeroDeSeries('21', 20)).toBeNull()
+    expect(redimensionarSeries([tiro('1')], 2, tiro(''))).toEqual([tiro('1'), tiro('')])
+  })
+})
+
 describe('montarExercicioEditado', () => {
   const original = { order: 2, titulo: 'Supino', sets: [{ weight: 30, reps: 5 }] }
 

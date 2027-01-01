@@ -3,7 +3,9 @@ import { collection, getDocs, query, doc, setDoc, Timestamp, getDoc, deleteDoc, 
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { parseCustomDate, generateWorkoutId, validarData } from './regras/datas.js';
 import { montarExercicios, validarExercicios, lerNumeroDeSeries, filtrarExercicios } from './regras/treino.js';
+import { ehCardio, SUGESTOES_DE_CARDIO } from './regras/cardio.js';
 import { montarExerciciosFavoritos } from './regras/favoritos.js';
+import { lerTiros, prepararTiros } from './campos_cardio.js';
 import { confirmarFavorito } from './favoritos.js';
 import { escolherTreinoAgendado, marcarFeitoNoLote } from './agenda_dados.js';
 import { chaveDoDia } from './regras/agenda.js';
@@ -13,8 +15,6 @@ import { enviarPendentes, guardarPendente, listarPendentes } from './fila_treino
 
 // Função principal assíncrona para organizar o código
 async function main() {
-
-    //TODO: Adcionar cardio
 
     const userEmail = document.getElementById("lblUserEmail");
     let currentUser = null;
@@ -26,6 +26,7 @@ async function main() {
     const divDeleteFavorite = document.getElementById("divDeleteFavorite");
     let title = null;
     let exercises = []; // Catálogo do autocomplete
+    let blocosCriados = 0;
 
     // Sem await: a tela funciona enquanto o catálogo carrega
     carregarCatalogo();
@@ -98,7 +99,7 @@ async function main() {
             exercicioContainer.innerHTML = ''; 
 
             favoriteWorkoutData.exercises.forEach((exercise) => {
-                const novoBloco = criarNovoBlocoDeExercicio();
+                const novoBloco = criarNovoBlocoDeExercicio(ehCardio(exercise));
                 novoBloco.querySelector('.exercise-input').value = exercise.titulo;
                 novoBloco.querySelector('.exercise-summary-title').textContent = exercise.titulo;
                 exercicioContainer.appendChild(novoBloco);
@@ -128,7 +129,8 @@ async function main() {
     }
 
     // --- LÓGICA DE CRIAÇÃO DO BLOCO DE EXERCÍCIO ---
-    function criarNovoBlocoDeExercicio() { 
+    function criarNovoBlocoDeExercicio(cardio = false) {
+        const tipo = `tipo${++blocosCriados}`;
         const cardDiv = document.createElement('div');
         cardDiv.className = 'card rounded-4 p-4 shadow text-center mb-3';
         cardDiv.style.backgroundColor = '#212529';
@@ -139,13 +141,19 @@ async function main() {
                     <h2 class="dashboard-title text-light mb-0">Adicionar exercício</h2>
                     <button type="button" class="btn-close btn-close-white btn-remover-exercicio" aria-label="Close"></button>
                 </div>
+                <div class="btn-group w-100 my-3" role="group" aria-label="Tipo de exercício">
+                    <input type="radio" class="btn-check tipo-musculacao" name="${tipo}" id="${tipo}Musculacao" autocomplete="off" checked>
+                    <label class="btn btn-outline-light" for="${tipo}Musculacao">Musculação</label>
+                    <input type="radio" class="btn-check tipo-cardio" name="${tipo}" id="${tipo}Cardio" autocomplete="off">
+                    <label class="btn btn-outline-light" for="${tipo}Cardio">Cardio</label>
+                </div>
                 <div class="mb-3 text-start position-relative">
                     <label class="form-label text-light">Buscar exercício</label>
                     <input type="text" class="form-control bg-dark border-secondary text-light exercise-input" placeholder="Digite o nome do exercício">
                     <ul class="list-group position-absolute w-100 mt-1 autocomplete-list" style="z-index: 1000;"></ul>
                 </div>
                 <div class="mb-3 text-start">
-                    <label class="form-label text-light">Número de séries</label>
+                    <label class="form-label text-light num-series-label">Número de séries</label>
                     <input type="number" class="form-control bg-dark border-secondary text-light num-series-input" min="1" max="10" placeholder="Ex: 4">
                 </div>
                 <div class="mb-3 text-start series-inputs-container"></div>
@@ -166,12 +174,13 @@ async function main() {
         const btnConfirmar = cardDiv.querySelector('.btn-confirmar-exercicio');
         const btnEditar = cardDiv.querySelector('.btn-editar-exercicio');
         const summaryTitle = cardDiv.querySelector('.exercise-summary-title');
+        const opcaoCardio = cardDiv.querySelector('.tipo-cardio');
 
         // Lógica do Autocomplete
         input.addEventListener("input", () => {
             list.innerHTML = "";
 
-            const filtered = filtrarExercicios(exercises, input.value);
+            const filtered = filtrarExercicios(opcaoCardio.checked ? SUGESTOES_DE_CARDIO : exercises, input.value);
             filtered.forEach(ex => {
                 const li = document.createElement("li");
                 li.className = "list-group-item bg-dark text-light border-secondary";
@@ -185,7 +194,7 @@ async function main() {
         });
         
         // Lógica para gerar inputs de séries
-        numSeriesInput.addEventListener('input', () => {
+        const gerarSeries = () => {
             const num = lerNumeroDeSeries(numSeriesInput.value);
             seriesInputsContainer.innerHTML = '';
             if (num === null) return;
@@ -251,7 +260,28 @@ async function main() {
                 const firstValue = repsInputs[0].value; // Pega o valor do primeiro input
                 repsInputs.forEach(input => input.value = firstValue); // Aplica o valor para todos os inputs
             });
-        });
+        };
+
+        // Ao trocar o tipo, o nome continua, mas as séries ou os tiros começam de novo
+        let desligarQuantidade = () => {};
+        const mudarTipo = () => {
+            desligarQuantidade();
+            list.innerHTML = '';
+            const ehDeCardio = opcaoCardio.checked;
+            cardDiv.querySelector('.num-series-label').textContent = ehDeCardio ? 'Número de tiros (1 se for contínuo)' : 'Número de séries';
+            if (ehDeCardio) {
+                desligarQuantidade = prepararTiros(numSeriesInput, seriesInputsContainer);
+                return;
+            }
+            numSeriesInput.max = 10;
+            numSeriesInput.value = '';
+            seriesInputsContainer.innerHTML = '';
+            numSeriesInput.addEventListener('input', gerarSeries);
+            desligarQuantidade = () => numSeriesInput.removeEventListener('input', gerarSeries);
+        };
+        opcaoCardio.checked = cardio;
+        mudarTipo();
+        cardDiv.querySelectorAll('.btn-check').forEach((opcao) => opcao.addEventListener('change', mudarTipo));
 
         // Lógica para o botão de remover
         btnRemover.addEventListener('click', () => {
@@ -282,9 +312,7 @@ async function main() {
     const divTitleFavorite = document.getElementById("divTitleFavorite");
 
     btnAddExercise.addEventListener("click", () => {
-        const numExercicios = exercicioContainer.children.length;
-        const novoBloco = criarNovoBlocoDeExercicio(numExercicios + 1);
-        exercicioContainer.appendChild(novoBloco);
+        exercicioContainer.appendChild(criarNovoBlocoDeExercicio());
     });
 
     switchFavorite.addEventListener("change", () => {
@@ -329,9 +357,11 @@ async function main() {
         }
 
         const valores = Array.from(blocos, bloco => {
+            const titulo = bloco.querySelector('.exercise-input').value;
+            if (bloco.querySelector('.tipo-cardio').checked) return { titulo, tiros: lerTiros(bloco) };
             const repsInputs = bloco.querySelectorAll('.reps-input');
             return {
-                titulo: bloco.querySelector('.exercise-input').value,
+                titulo,
                 series: Array.from(bloco.querySelectorAll('.weight-input'), (weightInput, i) => ({
                     carga: weightInput.value,
                     reps: repsInputs[i].value

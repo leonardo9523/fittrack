@@ -13,6 +13,10 @@ export const treinoPadrao = {
 export const supino = { titulo: 'Supino', sets: [{ weight: 30, reps: 5 }, { weight: 28, reps: 6 }] }
 export const remada = { titulo: 'Remada', sets: [{ weight: 40, reps: 10 }] }
 
+// Um cardio contínuo e um com tiros
+export const corrida = { titulo: 'Corrida', sets: [], cardio: [{ seconds: 1800, meters: 5000, level: 1.5 }] }
+export const bicicleta = { titulo: 'Bicicleta', sets: [], cardio: [{ seconds: 60, meters: 500 }, { seconds: 45 }] }
+
 export const selectors = {
   signup: {
     email: '#txtEmailSignup',
@@ -53,6 +57,14 @@ export const selectors = {
     removeExercise: '.btn-remover-exercicio',
     editExercise: '.btn-editar-exercicio',
     summaryTitle: '.exercise-summary-title',
+    cardio: '.tipo-cardio + label',
+    musculacao: '.tipo-musculacao + label',
+    tiro: '.cardio-tiro',
+    copyTiro: '.btn-copiar-tiro',
+    minutos: '.cardio-min-input',
+    segundos: '.cardio-seg-input',
+    km: '.cardio-km-input',
+    nivel: '.cardio-nivel-input',
     saveFavorite: '#switchFavorite',
     favoriteTitle: '#favoriteWorkoutTitle',
     updateFavorite: '#switchEditFavorite',

@@ -33,6 +33,39 @@ class TreinoTest {
         assertEquals(emptyList<Exercicio>(), lerExercicios(null))
     }
 
+    @Test fun `le cardio do treino e do favorito`() {
+        val lista = listOf(
+            mapOf("order" to 1L, "titulo" to "Corrida", "sets" to emptyList<Any>(), "cardio" to listOf(
+                mapOf("seconds" to 1800L, "meters" to 5000L, "level" to 1.5), mapOf("seconds" to 45L), mapOf("meters" to 100L), null
+            )),
+            mapOf("order" to 2L, "titulo" to "Esteira", "cardio" to true),
+            mapOf("order" to 3L, "titulo" to "Supino", "sets" to emptyList<Any>())
+        )
+        val lidos = lerExercicios(lista)
+        assertEquals(
+            listOf(
+                Exercicio("Corrida", tiros = listOf(Tiro(1800, 5000, 1.5), Tiro(45))),
+                Exercicio("Esteira", tiros = emptyList()),
+                Exercicio("Supino")
+            ),
+            lidos
+        )
+        assertEquals(listOf(true, true, false), lidos.map { it.cardio })
+    }
+
+    @Test fun `grava cardio no formato do site, so com o que foi informado`() {
+        val esperado = listOf(mapOf(
+            "order" to 1, "titulo" to "Corrida", "sets" to emptyList<Any>(),
+            "cardio" to listOf(mapOf("seconds" to 1800, "meters" to 5000, "level" to 1.5), mapOf("seconds" to 45))
+        ))
+        assertEquals(esperado, montarExercicios(listOf(Exercicio("Corrida", tiros = listOf(Tiro(1800, 5000, 1.5), Tiro(45))))))
+    }
+
+    @Test fun descreverTiro() = Casos("cardio.json").cada("descreverTiro", 6) { nome, caso ->
+        val exercicio = lerExercicios(listOf(mapOf("titulo" to "Corrida", "cardio" to listOf(converter(caso.get("tiro")))))).single()
+        assertEquals(nome, listOf(caso.getString("esperado")), descreverFeitos(exercicio))
+    }
+
     @Test fun `descreve em portugues`() {
         assertEquals("62,5 kg × 6", descreverSerie(Serie(62.5, 6)))
         assertEquals("60 kg × 8", descreverSerie(Serie(60.0, 8)))

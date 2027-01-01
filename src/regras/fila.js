@@ -5,8 +5,10 @@
 import { chaveDoDia } from './agenda.js';
 
 // Compara só o conteúdo: o Firestore pode devolver os campos em outra ordem
-const mesmosExercicios = (a, b) => a.length === b.length && a.every(({ order, titulo, sets }, i) =>
-    order === b[i].order && titulo === b[i].titulo && sets.length === b[i].sets.length
+const mesmosTiros = (a, b) => (!a || !b ? !a && !b : a.length === b.length && a.every(({ seconds, meters, level }, i) =>
+    seconds === b[i].seconds && meters === b[i].meters && level === b[i].level));
+const mesmosExercicios = (a, b) => a.length === b.length && a.every(({ order, titulo, sets, cardio }, i) =>
+    order === b[i].order && titulo === b[i].titulo && mesmosTiros(cardio, b[i].cardio) && sets.length === b[i].sets.length
     && sets.every(({ weight, reps }, j) => weight === b[i].sets[j].weight && reps === b[i].sets[j].reps));
 
 // existente: os exercícios do treino que já está salvo na mesma data e hora, ou null.

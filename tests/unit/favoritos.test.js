@@ -13,6 +13,17 @@ describe('montarExerciciosFavoritos', () => {
     ])
   })
 
+  it('guarda quais exercícios são cardio, sem tempos e distâncias', () => {
+    const exercicios = [
+      { order: 1, titulo: 'Supino', sets: [{ weight: 30, reps: 5 }] },
+      { order: 2, titulo: 'Corrida', sets: [], cardio: [{ seconds: 1800, meters: 5000 }] }
+    ]
+    expect(montarExerciciosFavoritos(exercicios)).toStrictEqual([
+      { titulo: 'Supino', order: 1 },
+      { titulo: 'Corrida', order: 2, cardio: true }
+    ])
+  })
+
   it('usa a posição na lista para exercícios salvos sem ordem', () => {
     expect(montarExerciciosFavoritos([{ titulo: 'Supino' }, { titulo: 'Remada' }])).toStrictEqual([
       { titulo: 'Supino', order: 1 },

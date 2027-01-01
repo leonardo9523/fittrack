@@ -35,7 +35,7 @@ import com.leonardo9523.fittrack.relogio.regras.Treino
 import com.leonardo9523.fittrack.relogio.regras.descreverDia
 import com.leonardo9523.fittrack.relogio.regras.descreverHora
 import com.leonardo9523.fittrack.relogio.regras.descreverQuantidade
-import com.leonardo9523.fittrack.relogio.regras.descreverSerie
+import com.leonardo9523.fittrack.relogio.regras.descreverFeitos
 import com.leonardo9523.fittrack.relogio.regras.montarDia
 import com.leonardo9523.fittrack.relogio.regras.proximoTreino
 import java.time.LocalDate
@@ -178,7 +178,7 @@ fun TelaExercicios(titulo: String, exercicios: List<Exercicio>?, emAndamento: Bo
             // Centralizado: alinhado à esquerda, o texto seria cortado pela borda redonda
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(exercicio.titulo, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                exercicio.series.forEach { Text(descreverSerie(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                descreverFeitos(exercicio).forEach { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }

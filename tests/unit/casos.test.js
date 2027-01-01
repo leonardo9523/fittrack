@@ -1,8 +1,11 @@
-// Casos que o site e o app do relógio precisam cumprir igualmente. No relógio, quem os confere são o AgendaTest.kt e o FilaTest.kt
+// Casos que o site e o app do relógio precisam cumprir igualmente. No relógio, quem os confere são o AgendaTest.kt, o FilaTest.kt
+// e o TreinoTest.kt
 import { describe, expect, it } from 'vitest'
 import casos from '../casos/agenda.json'
+import cardio from '../casos/cardio.json'
 import fila from '../casos/fila.json'
 import { avaliarRegistro, dataDaChave, montarDia, proximoTreino } from '../../src/regras/agenda.js'
+import { descreverTiro } from '../../src/regras/cardio.js'
 import { normalizarNome } from '../../src/regras/estatisticas.js'
 import { aplicarPendentes, avaliarEnvio, podeMarcarFeito } from '../../src/regras/fila.js'
 
@@ -33,6 +36,10 @@ describe('casos compartilhados com o relógio', () => {
   it.each(fila.aplicarPendentes)('aplicarPendentes: $caso', ({ agenda, pendentes, chave, hoje, esperado }) => {
     const comData = pendentes.map((pendente) => ({ ...pendente, data: dataDaChave(pendente.chave) }))
     expect(soComuns(montarDia(chave, aplicarPendentes(agenda, comData), hoje))).toEqual(esperado)
+  })
+
+  it.each(cardio.descreverTiro)('descreverTiro: $caso', ({ tiro, esperado }) => {
+    expect(descreverTiro(tiro)).toBe(esperado)
   })
 
   it.each(fila.normalizarNome)('normalizarNome: $caso', ({ nome, esperado }) => {
