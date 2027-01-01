@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   descreverRitmo,
+  descreverMeta,
   descreverTempo,
+  descreverVelocidade,
   desmontarTiros,
   ehCardio,
+  lerMeta,
   montarTiros,
   resumirCardio,
   somarCardio,
@@ -94,6 +97,34 @@ describe('textos', () => {
     // 359,6 s/km vira 6:00, e não 5:60
     expect(descreverRitmo(1798, 5000)).toBe('6:00 min/km (10 km/h)')
   })
+})
+
+describe('meta semanal', () => {
+  it.each([['150', { meta: 150 }], [' 1 ', { meta: 1 }], ['', { meta: null }], ['10080', { meta: 10080 }]])('lê "%s"', (texto, esperado) => {
+    expect(lerMeta(texto)).toEqual(esperado)
+  })
+
+  it.each(['0', '-10', '1.5', '10081', 'inválido'])('recusa "%s"', (texto) => {
+    expect(lerMeta(texto)).toEqual({ erro: 'A meta deve ser um número inteiro de minutos, de 1 a 10.080. Deixe em branco para ficar sem meta.' })
+  })
+
+  it.each([
+    [0, 150, '0 de 150 min', 'Faltam 150 min nesta semana.', 0],
+    [45, 150, '45 de 150 min', 'Faltam 105 min nesta semana.', 30],
+    [149, 150, '149 de 150 min', 'Falta 1 min nesta semana.', 99],
+    // Os segundos que faltam não deixam a meta parecer cumprida
+    [149.75, 150, '149 de 150 min', 'Falta 1 min nesta semana.', 99],
+    [150, 150, '150 de 150 min', 'Meta da semana cumprida!', 100],
+    [200.5, 150, '200 de 150 min', 'Meta da semana cumprida!', 100],
+    [45.5, null, '45 min', 'Sem meta definida.', null]
+  ])('com %s min e meta %s', (minutos, meta, valor, detalhe, porcentagem) => {
+    expect(descreverMeta(minutos, meta)).toEqual({ valor, detalhe, porcentagem })
+  })
+})
+
+it('a velocidade é descrita com o ritmo', () => {
+  expect(descreverVelocidade(10)).toBe('6:00 min/km (10 km/h)')
+  expect(descreverVelocidade(25)).toBe('2:24 min/km (25 km/h)')
 })
 
 it('as sugestões não se repetem', () => {

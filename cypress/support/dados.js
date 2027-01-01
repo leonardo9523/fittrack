@@ -130,7 +130,16 @@ export const selectors = {
     evolucao: '#graficoEvolucao',
     medida: '#lblMedida',
     recordes: '#tabelaRecordes tbody tr',
-    verRecordes: '#btnVerRecordes'
+    verRecordes: '#btnVerRecordes',
+    minutos: '#graficoMinutos',
+    marcas: '#opcoesDeMarca',
+    meta: '#lblMeta',
+    detalheMeta: '#lblDetalheMeta',
+    barraMeta: '#barraMeta',
+    mudarMeta: '#btnMudarMeta',
+    campoMeta: '#txtMeta',
+    salvarMeta: '#btnSalvarMeta',
+    cancelarMeta: '#btnCancelarMeta'
   },
   // Detalhe do treino (treino.html)
   detail: {

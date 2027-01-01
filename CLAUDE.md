@@ -61,7 +61,7 @@ cd relogio && ./gradlew assembleDebug            # ou assembleRelease
 | `historico.html` | `historico.js` | Todos os treinos |
 | `agenda.html` | `agenda.js` | Calendário, rotina semanal, folgas, resumo do mês e, no app, o lembrete |
 | `usuario.html` | `usuario.js` | Alterar senha e deletar conta |
-| `dashboard.html` | `dashboard.js` | Números do histórico e gráficos de frequência, volume e evolução, com escolha de período, e recordes pessoais |
+| `dashboard.html` | `dashboard.js` | Números do histórico e gráficos de frequência, volume, tempo de cardio e evolução, com escolha de período, meta semanal de cardio e recordes pessoais |
 
 - As regras puras (datas, agenda, montagem de treinos e favoritos, validação de senha, mensagens de erro) ficam em `src/regras/`. Esses módulos não acessam DOM nem Firebase: recebem e devolvem valores. As páginas leem a tela, chamam as regras e gravam. `src/favoritos.js` reúne a conferência de favoritos usada pelo registro e pelo detalhe, e `src/agenda_dados.js` reúne as leituras e gravações da agenda. `src/campos_cardio.js` tem os campos dos tiros, usados no registro e na edição.
 - O símbolo da logo (kettlebell com check, `#0083E3`) está em `public/Img/icone.svg` e é repetido em `public/Img/logo.png`, com o nome, e nos vetores dos apps: `ic_kettlebell.xml` nos dois, `ic_lembrete.xml` no celular e `ic_treino.xml` no relógio. Ao mudar um, mude todos.
@@ -129,7 +129,7 @@ Na versão de desenvolvimento, `adb reverse tcp:9099 tcp:9099` e `adb reverse tc
 
 ```
 Exercicios/{id}                            { Titulo }   # catálogo do autocomplete
-usuarios/{uid}                             { email, criadoEm }
+usuarios/{uid}                             { email, criadoEm, metaCardio }   # metaCardio só existe se há meta
 usuarios/{uid}/workouts/{workoutId}        { date, performedExercises: [{ order, titulo, sets: [{ weight, reps }], cardio }] }
 usuarios/{uid}/favoriteWorkouts/{título}   { title, exercises: [{ order, titulo, cardio }] }   # cardio: true ou ausente
 usuarios/{uid}/rotinas/{aaaa-MM-dd}        { dias: { "1": { nome, favorito } } }   # vale a partir da data; 0 = domingo
@@ -203,7 +203,7 @@ usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga, worko
 - Sem internet, mostra o que já foi carregado. O que nunca foi carregado aparece como "Sem internet", nunca como lista vazia.
 
 **Dashboard**
-- Só lê os dados: não grava nada. Todos os treinos e a agenda são lidos uma vez, ao abrir.
+- Só lê os dados, exceto a meta de cardio. Todos os treinos e a agenda são lidos uma vez, ao abrir.
 - O período (1 mês, 3 meses, 1 ano ou tudo) vale para os gráficos; os números do topo usam o histórico inteiro.
 - Semana de domingo a sábado. As barras são semanas em 1 e 3 meses e meses em 1 ano e tudo; as vazias continuam no gráfico, e a atual aparece como em andamento.
 - Sequência: semanas seguidas com pelo menos um treino. A semana atual sem treino não a quebra.
@@ -211,6 +211,10 @@ usuarios/{uid}/agenda/{aaaa-MM-dd}         { nome, favorito, livre, folga, worko
 - Nomes de exercício que só diferem em maiúsculas, acentos ou espaços contam juntos nas estatísticas; os treinos salvos não mudam.
 - Evolução: a maior carga de cada dia. O exercício que nunca teve carga maior que 0 é medido pelo maior número de repetições em uma série, e passa a ser medido por carga quando ela aparece.
 - Recorde batido: marca maior que todas as anteriores, no máximo um por treino e exercício. A primeira marca e os empates não contam. "Recente" são os últimos 30 dias.
+- Cardio: não entra no volume. O tempo soma os tiros, sem as pausas, e o gráfico só aparece se houver cardio ou meta.
+- Marcas de cardio: a distância somada no treino ou, se o exercício nunca teve distância, o tempo. O ritmo é a média do treino e só conta a partir de 1 km; o gráfico usa km/h, para subir ser melhorar. Os tiros sem distância ficam fora do ritmo.
+- Distância e ritmo são recordes separados na tabela, mas batidos no mesmo treino contam uma vez só em "Recente". Musculação e cardio com o mesmo nome não se misturam.
+- Meta de cardio: minutos inteiros por semana, de 1 a 10.080, em branco para ficar sem. Os segundos não arredondam para cima. Mudar exige internet, e se ela não puder ser lida o resto da página funciona.
 - Os agendados feitos no período só aparecem se havia algo agendado. Se a agenda falhar, o resto da página funciona.
 
 **Conta**
@@ -224,7 +228,7 @@ Nenhuma no momento. Ao encontrar uma, registre-a aqui com o teste em `it.skip` o
 
 ## Convenções de teste
 
-**Unitários** (`tests/unit/`, um arquivo por módulo de `src/regras/`, mais `casos.test.js`, com os casos compartilhados com o relógio)
+**Unitários** (`tests/unit/`, um arquivo por módulo de `src/regras/`, mais `estatisticas_cardio.test.js` e `casos.test.js`, com os casos compartilhados com o relógio)
 
 - Regra pura vai em teste unitário; fluxo de tela, navegação e gravação vão em E2E.
 - Lógica nova que não dependa de DOM ou Firebase deve nascer em `src/regras/`, com teste.
@@ -233,7 +237,7 @@ Nenhuma no momento. Ao encontrar uma, registre-a aqui com o teste em `it.skip` o
 
 **E2E** (`cypress/e2e/`)
 
-- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `cardio` (registro, edição e favorito), `favoritos`, `historico`, `agenda` (calendário, rotina e folga), `agenda_treino` (treino feito e remarcação), `agenda_inicio` (cartão da tela inicial), `registro_offline` (app sem internet), `lembrete` (avisos do app), `dashboard` e `usuario`.
+- **Um arquivo por funcionalidade** em `cypress/e2e/`. Existentes: `cadastro`, `login`, `treino` (registro), `treino_validacao` (avisos do registro), `treino_detalhe` (exclusão e erros), `treino_edicao`, `cardio` (registro, edição e favorito), `favoritos`, `historico`, `agenda` (calendário, rotina e folga), `agenda_treino` (treino feito e remarcação), `agenda_inicio` (cartão da tela inicial), `registro_offline` (app sem internet), `lembrete` (avisos do app), `dashboard`, `dashboard_cardio` e `usuario`.
 - Seletores e dados compartilhados ficam em `cypress/support/dados.js`; ações reutilizadas viram comandos em `commands.js`.
 - Mantenha os arquivos com até uns 15 testes ativos: com muitos testes seguidos, o navegador do Cypress já travou por falta de memória.
 - `Cypress.env()` não existe mais: leia variáveis com `cy.env([...])`, como no `before` de `commands.js`.
